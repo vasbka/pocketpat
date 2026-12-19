@@ -1,186 +1,57 @@
 /**
- * The illustrated three-quarter room, drawn as vector art so it stays crisp at
- * any size. Room units: 400 x 520. Back wall meets the right wall at x = 300.
+ * The living room backdrop: a painted soft plush room corner (two walls meeting at
+ * CORNER, wooden floor), seen from above at three-quarters like a dollhouse, with
+ * light and night overlays on top. Wall decor is drawn on top as props.
+ * Room units: 400 x 520. The painting covers x 0..400, y -194..520, so tall phones
+ * still see wall above the room's usual top edge.
  */
-import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { useState } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
+import Svg, { Defs, Ellipse, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-const OUT = '#8f7262'; // soft warm outline, matches the pet art
-const SW = 1.6;
+/* eslint-disable @typescript-eslint/no-require-imports */
+const ROOM_ART = require('../../../assets/room/living_room.webp');
 
-/** Back wall: y' = y - 0.0733x.  Right wall: y' = y + 0.4(x - 300). */
-const BACK = 'matrix(1,-0.0733,0,1,0,0)';
-const RIGHT = 'matrix(1,0.4,0,1,0,-120)';
+/** Painted area in room units. */
+const ART_TOP = -194;
+const ART_H = 520 - ART_TOP;
+/** The colour at the top of the painted wall, used above it on very tall screens. */
+const WALL_TOP = '#FCF4E3';
+
+/** Where the two walls meet the floor, and how steeply each wall's base line falls away. */
+export const CORNER = { x: 167, y: 170 } as const;
+export const WALL_SLOPE = { left: 0.563, right: 0.652 } as const;
 
 /** `extra` is how many units of wall to show above the room's usual top edge. */
 export function RoomBackground({ night, dim, extra = 0 }: { night: boolean; dim: boolean; extra?: number }) {
   const top = -Math.ceil(extra) - 2;
-  const rows = Math.ceil((232 - top) / 30);
+  const glow = night || dim;
+  const [w, setW] = useState(0);
   return (
-    <Svg width="100%" height="100%" viewBox={`0 ${top} 400 ${520 - top}`} preserveAspectRatio="xMidYMax slice">
-      <Defs>
-        <ClipPath id="floorClip">
-          <Polygon points="0,322 300,300 400,340 400,520 0,520" />
-        </ClipPath>
-        <LinearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#FBEBDD" />
-          <Stop offset="1" stopColor="#F5DCC6" />
-        </LinearGradient>
-        <LinearGradient id="wallR" x1="0" y1="0" x2="1" y2="0">
-          <Stop offset="0" stopColor="#EFCFB6" />
-          <Stop offset="1" stopColor="#F4DAC4" />
-        </LinearGradient>
-        <LinearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#E2B27F" />
-          <Stop offset="1" stopColor="#C98E5C" />
-        </LinearGradient>
-        <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-          {night ? <Stop offset="0" stopColor="#1E2A5A" /> : <Stop offset="0" stopColor="#9FD4F2" />}
-          {night ? <Stop offset="1" stopColor="#3B4A85" /> : <Stop offset="1" stopColor="#E3F4FB" />}
-        </LinearGradient>
-        <LinearGradient id="curtain" x1="0" y1="0" x2="1" y2="0">
-          <Stop offset="0" stopColor="#F2A99B" />
-          <Stop offset="0.5" stopColor="#F7C2B6" />
-          <Stop offset="1" stopColor="#EE9F90" />
-        </LinearGradient>
-        <RadialGradient id="rug" cx="0.5" cy="0.5" r="0.5">
-          <Stop offset="0" stopColor="#F6C9B5" />
-          <Stop offset="0.75" stopColor="#EFB29A" />
-          <Stop offset="1" stopColor="#E39C84" />
-        </RadialGradient>
-        <RadialGradient id="lamp" cx="0.5" cy="0.5" r="0.5">
-          <Stop offset="0" stopColor="#FFE3A3" stopOpacity={night || dim ? 0.75 : 0.35} />
-          <Stop offset="1" stopColor="#FFE3A3" stopOpacity={0} />
-        </RadialGradient>
-        <RadialGradient id="vignette" cx="0.5" cy="0.45" r="0.75">
-          <Stop offset="0.6" stopColor="#5a3b2b" stopOpacity={0} />
-          <Stop offset="1" stopColor="#5a3b2b" stopOpacity={0.22} />
-        </RadialGradient>
-      </Defs>
-
-      {/* Walls */}
-      <Polygon points={`0,${top} 300,${top} 300,300 0,322`} fill="url(#wall)" />
-      <Polygon points={`300,${top} 400,${top} 400,340 300,300`} fill="url(#wallR)" />
-
-      {/* Back wall details */}
-      <G transform={BACK}>
-        {/* polka-dot wallpaper */}
-        {Array.from({ length: rows }).map((_, r) =>
-          Array.from({ length: 10 }).map((__, c) => (
-            <Circle key={`${r}-${c}`} cx={15 + c * 30 + (r % 2) * 15} cy={228 - 30 * (rows - r) + 18} r={2.2} fill="#EFC9AE" opacity={0.7} />
-          )),
-        )}
-        {/* wainscoting */}
-        <Rect x={0} y={232} width={300} height={90} fill="#F1D2B8" />
-        <Rect x={0} y={228} width={300} height={6} fill="#E6BD9E" />
-        {[0, 1, 2, 3, 4].map((i) => (
-          <Rect key={i} x={10 + i * 58} y={246} width={46} height={62} rx={4} fill="none" stroke="#E2B797" strokeWidth={1.4} />
-        ))}
-        <Rect x={0} y={312} width={300} height={10} fill="#D9A983" />
-
-        {/* window */}
-        <Rect x={36} y={58} width={138} height={150} rx={10} fill="#FFFDF9" stroke={OUT} strokeWidth={SW} />
-        <Rect x={46} y={68} width={118} height={130} rx={5} fill="url(#sky)" />
-        {night ? (
-          <G>
-            <Circle cx={136} cy={92} r={12} fill="#FFF4C8" />
-            <Circle cx={141} cy={88} r={10} fill="#33427B" />
-            {[
-              [64, 84],
-              [90, 104],
-              [120, 128],
-              [70, 140],
-              [150, 150],
-              [104, 80],
-            ].map(([x, y], i) => (
-              <Circle key={i} cx={x} cy={y} r={1.4} fill="#FFFFFF" opacity={0.9} />
-            ))}
-          </G>
-        ) : (
-          <G>
-            <Circle cx={138} cy={92} r={13} fill="#FFE59A" opacity={0.95} />
-            <Ellipse cx={80} cy={120} rx={22} ry={9} fill="#FFFFFF" opacity={0.9} />
-            <Ellipse cx={96} cy={114} rx={14} ry={9} fill="#FFFFFF" opacity={0.9} />
-            <Ellipse cx={132} cy={150} rx={18} ry={7} fill="#FFFFFF" opacity={0.8} />
-          </G>
-        )}
-        {/* distant hills and a tree */}
-        <Path d="M46 176 Q80 150 112 170 Q140 152 164 166 L164 198 L46 198 Z" fill={night ? '#2C3D5E' : '#A9D39A'} />
-        <Path d="M46 186 Q100 170 164 184 L164 198 L46 198 Z" fill={night ? '#253350' : '#8CC383'} />
-        <Line x1={105} y1={68} x2={105} y2={198} stroke="#FFFDF9" strokeWidth={5} />
-        <Line x1={46} y1={133} x2={164} y2={133} stroke="#FFFDF9" strokeWidth={5} />
-        <Rect x={28} y={204} width={154} height={10} rx={4} fill="#FFFDF9" stroke={OUT} strokeWidth={SW} />
-        {/* curtains */}
-        <Rect x={22} y={44} width={168} height={8} rx={4} fill="#C99B7B" stroke={OUT} strokeWidth={1.2} />
-        <Path d="M24 50 Q38 50 52 50 Q46 130 56 218 Q34 222 22 216 Z" fill="url(#curtain)" stroke={OUT} strokeWidth={1.2} />
-        <Path d="M188 50 Q174 50 158 50 Q166 130 154 218 Q176 222 190 216 Z" fill="url(#curtain)" stroke={OUT} strokeWidth={1.2} />
-        <Path d="M30 60 Q36 140 34 210" stroke="#E89584" strokeWidth={1.2} fill="none" />
-        <Path d="M182 60 Q176 140 178 210" stroke="#E89584" strokeWidth={1.2} fill="none" />
-
-        {/* shelf with books and a little plant */}
-        <Rect x={200} y={196} width={86} height={7} rx={2} fill="#C99B7B" stroke={OUT} strokeWidth={1.2} />
-        <Rect x={206} y={170} width={9} height={26} rx={1.5} fill="#7FB3D5" stroke={OUT} strokeWidth={1} />
-        <Rect x={216} y={174} width={8} height={22} rx={1.5} fill="#F2C14E" stroke={OUT} strokeWidth={1} />
-        <Rect x={225} y={168} width={10} height={28} rx={1.5} fill="#E57B6B" stroke={OUT} strokeWidth={1} />
-        <Path d="M262 196 L258 182 L278 182 L274 196 Z" fill="#E08E62" stroke={OUT} strokeWidth={1} />
-        <Path d="M268 182 Q258 168 262 160 Q270 170 268 182 Q276 166 284 166 Q278 178 268 182" fill="#7DBE7A" stroke={OUT} strokeWidth={1} />
-      </G>
-
-      {/* Right wall details */}
-      <G transform={RIGHT}>
-        <Rect x={300} y={292} width={100} height={8} fill="#D9A983" />
-        {/* door */}
-        <Rect x={318} y={140} width={62} height={152} rx={4} fill="#E9C3A0" stroke={OUT} strokeWidth={SW} />
-        <Rect x={326} y={150} width={46} height={58} rx={3} fill="none" stroke="#D3A47F" strokeWidth={1.4} />
-        <Rect x={326} y={218} width={46} height={64} rx={3} fill="none" stroke="#D3A47F" strokeWidth={1.4} />
-        <Circle cx={370} cy={222} r={3.2} fill="#F2C14E" stroke={OUT} strokeWidth={1} />
-        {/* clock */}
-        <Circle cx={350} cy={88} r={20} fill="#FFFDF9" stroke={OUT} strokeWidth={SW} />
-        <Line x1={350} y1={88} x2={350} y2={75} stroke={OUT} strokeWidth={2} strokeLinecap="round" />
-        <Line x1={350} y1={88} x2={359} y2={93} stroke={OUT} strokeWidth={2} strokeLinecap="round" />
-      </G>
-
-      {/* corner shading */}
-      <Polygon points={`296,${top} 304,${top} 304,301 296,301`} fill="#E3BFA2" opacity={0.6} />
-
-      {/* fairy lights draped along the top of the walls */}
-      <Path d="M0 18 Q75 44 150 22 Q225 2 300 14 Q350 40 400 40" stroke="#8f7262" strokeWidth={1} fill="none" />
-      {[
-        [18, 24, '#F7C948'],
-        [48, 32, '#F28C8C'],
-        [80, 35, '#8FD0E8'],
-        [112, 30, '#A6D98B'],
-        [142, 23, '#F7C948'],
-        [176, 15, '#F28C8C'],
-        [210, 10, '#8FD0E8'],
-        [244, 9, '#A6D98B'],
-        [276, 11, '#F7C948'],
-        [322, 22, '#F28C8C'],
-        [352, 32, '#8FD0E8'],
-        [382, 39, '#A6D98B'],
-      ].map(([x, y, c], i) => (
-        <G key={i}>
-          <Circle cx={x as number} cy={(y as number) + 5} r={night || dim ? 9 : 5} fill={c as string} opacity={night || dim ? 0.35 : 0.2} />
-          <Ellipse cx={x as number} cy={(y as number) + 5} rx={3} ry={4} fill={c as string} stroke="#8f7262" strokeWidth={0.6} />
-        </G>
-      ))}
-
-      {/* Floor */}
-      <Polygon points="0,322 300,300 400,340 400,520 0,520" fill="url(#floor)" />
-      <G opacity={0.35} clipPath="url(#floorClip)">
-        {Array.from({ length: 14 }).map((_, i) => {
-          const x0 = -260 + i * 46;
-          return <Line key={i} x1={x0} y1={520} x2={x0 + 500} y2={318} stroke="#A8724A" strokeWidth={1.2} />;
-        })}
-      </G>
-      {/* window light on the floor */}
-      {!night && <Polygon points="40,330 170,320 230,400 70,420" fill="#FFF6DC" opacity={0.28} />}
-
-      {/* warm pool of light around the floor lamp (the lamp itself is a furniture prop) */}
-      <Ellipse cx={292} cy={250} rx={70} ry={70} fill="url(#lamp)" />
-
-      {(night || dim) && <Rect x={0} y={top} width={400} height={520 - top} fill="#1F2A55" opacity={night ? 0.28 : 0.16} />}
-      {(night || dim) && <Ellipse cx={292} cy={215} rx={90} ry={90} fill="url(#lamp)" />}
-      <Rect x={0} y={top} width={400} height={520 - top} fill="url(#vignette)" />
-    </Svg>
+    <View style={styles.box} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      {w > 0 && <Image source={ROOM_ART} style={[styles.art, { width: w, height: (w * ART_H) / 400 }]} resizeMode="stretch" />}
+      <Svg style={StyleSheet.absoluteFill} viewBox={`0 ${top} 400 ${520 - top}`} preserveAspectRatio="xMidYMax slice">
+        <Defs>
+          <RadialGradient id="lamp" cx="0.5" cy="0.5" r="0.5">
+            <Stop offset="0" stopColor="#FFE3A3" stopOpacity={glow ? 0.75 : 0.35} />
+            <Stop offset="1" stopColor="#FFE3A3" stopOpacity={0} />
+          </RadialGradient>
+          <RadialGradient id="vignette" cx="0.5" cy="0.45" r="0.75">
+            <Stop offset="0.6" stopColor="#5a3b2b" stopOpacity={0} />
+            <Stop offset="1" stopColor="#5a3b2b" stopOpacity={0.22} />
+          </RadialGradient>
+        </Defs>
+        {/* warm pool of light around the floor lamp (the lamp itself is a furniture prop) */}
+        <Ellipse cx={175} cy={150} rx={70} ry={70} fill="url(#lamp)" />
+        {glow && <Rect x={0} y={top} width={400} height={520 - top} fill="#1F2A55" opacity={night ? 0.28 : 0.16} />}
+        {glow && <Ellipse cx={175} cy={120} rx={90} ry={90} fill="url(#lamp)" />}
+        <Rect x={0} y={top} width={400} height={520 - top} fill="url(#vignette)" />
+      </Svg>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  box: { flex: 1, backgroundColor: WALL_TOP },
+  art: { position: 'absolute', left: 0, bottom: 0 },
+});
