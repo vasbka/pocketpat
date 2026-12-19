@@ -41,8 +41,9 @@ async function call(path: string, init?: RequestInit): Promise<DrawJob> {
       ...init,
       headers: { ...(APP_TOKEN ? { 'X-App-Token': APP_TOKEN } : {}), ...(init?.headers ?? {}) },
     });
-  } catch {
-    throw new PetArtError("Can't reach the pet painter. Check your connection.");
+  } catch (e) {
+    const why = e instanceof Error && e.message ? ` (${e.message})` : '';
+    throw new PetArtError(`Can't reach the pet painter. Check your connection.${why}`);
   }
   if (!res.ok) {
     let msg = `The pet painter said no (${res.status}).`;
@@ -75,12 +76,34 @@ export async function startDrawing(photoUri: string, species: string): Promise<D
     const blob = await (await fetch(photoUri)).blob();
     form.append('photo', blob, 'photo.jpg');
   } else {
-    // React Native's FormData uploads a file from { uri, name, type }.
+    // React Native's own FormData file part: { uri, name, type }.
     form.append('photo', { uri: photoUri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
   }
   form.append('device', await deviceId());
   form.append('species', species);
-  return call('/v1/pets', { method: 'POST', body: form });
+  if (Platform.OS === 'web') return call('/v1/pets', { method: 'POST', body: form });
+  // Expo's global fetch (expo/fetch) can't send { uri } file parts, so the upload
+  // goes through React Native's XMLHttpRequest, which streams the file from disk.
+  return new Promise<DrawJob>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', PET_API_URL + '/v1/pets');
+    if (APP_TOKEN) xhr.setRequestHeader('X-App-Token', APP_TOKEN);
+    xhr.timeout = 120_000;
+    xhr.onload = () => {
+      let body: unknown = null;
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {
+        // not JSON
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && body) return resolve(body as DrawJob);
+      const detail = (body as { detail?: unknown } | null)?.detail;
+      reject(new PetArtError(typeof detail === 'string' ? detail : `The pet painter said no (${xhr.status}).`, xhr.status));
+    };
+    xhr.onerror = () => reject(new PetArtError("Can't reach the pet painter. Check your connection."));
+    xhr.ontimeout = () => reject(new PetArtError('Uploading the photo took too long. Try again on a better connection.'));
+    xhr.send(form);
+  });
 }
 
 export const getDrawing = (id: string) => call(`/v1/pets/${id}`);
