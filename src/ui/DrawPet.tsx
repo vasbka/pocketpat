@@ -24,6 +24,8 @@ interface Props {
   onDone: (art: ServerArt | null, artId: string | null) => void;
   /** Back to onboarding to pick another photo. */
   onBack: () => void;
+  /** Keep the drawing across app restarts (onboarding). Off when redrawing a pet you already have. */
+  persist?: boolean;
 }
 
 const POLL_MS = 2500;
@@ -86,7 +88,7 @@ function Waiting({ photoUri, text }: { photoUri: string; text: string }) {
   );
 }
 
-export function DrawPet({ draft, onDone, onBack }: Props) {
+export function DrawPet({ draft, onDone, onBack, persist = true }: Props) {
   const [job, setJob] = useState<DrawJob | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -101,7 +103,7 @@ export function DrawPet({ draft, onDone, onBack }: Props) {
       try {
         const j = draft.artId ? await getDrawing(draft.artId) : await startDrawing(draft.photoUri, draft.species);
         if (cancelled) return;
-        if (!draft.artId) await saveDraft({ ...draft, artId: j.id });
+        if (!draft.artId && persist) await saveDraft({ ...draft, artId: j.id });
         setJob(j);
       } catch (e) {
         if (!cancelled) setError((e as Error).message);

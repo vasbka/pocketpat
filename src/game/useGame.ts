@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { act, catchUp, HOUR, newGame, resolveEvent, tick } from './engine';
+import type { ServerArt } from '../pet/art';
 import { clearGame, loadGame, saveGame } from './storage';
 import type { ActionKey, AwaySummary, EventOutcome, GameState, NewPetOptions, Reaction } from './types';
 
@@ -100,6 +101,15 @@ export function useGame() {
     [update],
   );
 
+  /** Gives the pet its own drawn art (or drops it, with null). */
+  const setArt = useCallback(
+    (art: ServerArt | null, artId: string | null, photoUri?: string) => {
+      const cur = stateRef.current;
+      if (cur) update({ ...cur, pet: { ...cur.pet, art, artId, photoUri: photoUri ?? cur.pet.photoUri } });
+    },
+    [update],
+  );
+
   /** Debug: force a random event on the next tick. */
   const triggerEvent = useCallback(() => {
     const cur = stateRef.current;
@@ -139,6 +149,7 @@ export function useGame() {
     doAction,
     choose,
     triggerEvent,
+    setArt,
     skipTime,
     reset,
   };
