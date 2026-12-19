@@ -16,8 +16,8 @@ export const PLACES = {
   rug: [200, 420],
   bed: [96, 352],
   bowl: [268, 468],
-  window: [128, 330],
-  toys: [300, 356],
+  window: [112, 332],
+  toys: [300, 372],
   plant: [52, 482],
   front: [200, 498],
 } as const satisfies Record<string, readonly [number, number]>;

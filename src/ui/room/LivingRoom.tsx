@@ -11,7 +11,7 @@ import { PetBrain, depthScale, ROOM_H, ROOM_W, type Command, type Effect } from 
 import { makePuppetValues, Puppet } from '../../pet/Puppet';
 import { POSES, type PoseName } from '../../pet/rig';
 import { FURNITURE_PARTS, furnitureById } from '../../game/furniture';
-import { RoomBackground } from './RoomArt';
+import { RoomBackground, WALL_SLOPE } from './RoomArt';
 
 /** Room units per source pixel of the pet art: about 170 units tall up front. */
 const PET_UNITS = 0.2;
@@ -52,8 +52,8 @@ const hOf = (id: string, w: number) => w / (furnitureById(id)?.aspect ?? 1);
 const PROPS: Prop[] = [
   // the rug lies flat on the floor, so it always sits under the pet
   { key: 'rug', x: 200, y: 426, w: 262, h: 112, anchor: [0.5, 0.5], z: -1, render: () => art('rug_round', true) },
-  { key: 'sofa', x: 226, y: 318, w: 128, h: hOf('sofa', 128), anchor: [0.5, 0.95], render: () => art('sofa') },
-  { key: 'lamp', x: 292, y: 322, w: 52, h: hOf('floor_lamp', 52), anchor: [0.5, 0.97], render: () => art('floor_lamp') },
+  { key: 'lamp', x: 172, y: 214, w: 50, h: hOf('floor_lamp', 50), anchor: [0.5, 0.97], render: () => art('floor_lamp') },
+  { key: 'sofa', x: 268, y: 296, w: 150, h: hOf('sofa', 150), anchor: [0.5, 0.95], render: () => art('sofa') },
   { key: 'bed', x: 96, y: 352, w: 172, h: hOf('pet_bed', 172), anchor: [0.5, 0.7], z: 340, render: () => art('pet_bed') },
   {
     key: 'bedRim',
@@ -65,7 +65,7 @@ const PROPS: Prop[] = [
     z: 362,
     render: () => <Image source={FURNITURE_PARTS.bedFront} style={styles.fill} resizeMode="contain" />,
   },
-  { key: 'toys', x: 340, y: 362, w: 74, h: hOf('toy_basket', 74), anchor: [0.5, 0.9], render: () => art('toy_basket') },
+  { key: 'toys', x: 352, y: 384, w: 74, h: hOf('toy_basket', 74), anchor: [0.5, 0.9], render: () => art('toy_basket') },
   {
     key: 'bowl',
     x: 304,
@@ -78,6 +78,24 @@ const PROPS: Prop[] = [
   },
   { key: 'plant', x: 46, y: 512, w: 104, h: hOf('plant_tall', 104), anchor: [0.5, 0.96], render: () => art('plant_tall') },
 ];
+
+/**
+ * Front-facing wall decor, skewed onto the left or right wall of the corner.
+ * (x, y) is the item's centre in room units.
+ */
+interface WallItem {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  wall: 'left' | 'right';
+}
+
+const WALL_ITEMS: WallItem[] = [
+  { id: 'window', x: 78, y: 92, w: 112, wall: 'left' },
+  { id: 'wall_clock', x: 340, y: 60, w: 52, wall: 'right' },
+];
+const skewOf = (wall: 'left' | 'right') => `${(Math.atan(wall === 'left' ? -WALL_SLOPE.left : WALL_SLOPE.right) * 180) / Math.PI}deg`;
 
 function isNight() {
   const h = new Date().getHours();
@@ -307,10 +325,30 @@ export const LivingRoom = forwardRef<LivingRoomHandle, Props>(function LivingRoo
           <View style={{ position: 'absolute', left: offX, top: 0, width: ROOM_W * u, height: box.h }} pointerEvents="none">
             <RoomBackground night={night} dim={pet.asleep} extra={offY / u} />
           </View>
-          {/* the real pet's photo, framed on the back wall */}
+          {WALL_ITEMS.map((it) => {
+            const item = furnitureById(it.id);
+            if (!item) return null;
+            const h = it.w / item.aspect;
+            return (
+              <Image
+                key={it.id}
+                source={item.image}
+                resizeMode="contain"
+                style={{
+                  position: 'absolute',
+                  left: offX + (it.x - it.w / 2) * u,
+                  top: offY + (it.y - h / 2) * u,
+                  width: it.w * u,
+                  height: h * u,
+                  transform: [{ skewY: skewOf(it.wall) }],
+                }}
+              />
+            );
+          })}
+          {/* the real pet's photo, framed on the right wall */}
           <View
             pointerEvents="none"
-            style={[styles.frame, { left: offX + 204 * u, top: offY + 104 * u, width: 58 * u, height: 66 * u, borderWidth: 4 * u, transform: [{ skewY: '-4deg' }] }]}
+            style={[styles.frame, { left: offX + 228 * u, top: offY + 70 * u, width: 58 * u, height: 66 * u, borderWidth: 4 * u, transform: [{ skewY: skewOf('right') }] }]}
           >
             {pet.photoUri ? (
               <Image source={{ uri: pet.photoUri }} style={styles.frameImg} />

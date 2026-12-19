@@ -1,7 +1,8 @@
 /**
- * The living room backdrop: a painted soft plush room (walls, window, shelf, door,
- * clock, fairy lights, wooden floor) with light and night overlays on top.
- * Room units: 400 x 520. The painting covers x 0..400, y -200..520, so tall phones
+ * The living room backdrop: a painted soft plush room corner (two walls meeting at
+ * CORNER, wooden floor), seen from above at three-quarters like a dollhouse, with
+ * light and night overlays on top. Wall decor is drawn on top as props.
+ * Room units: 400 x 520. The painting covers x 0..400, y -194..520, so tall phones
  * still see wall above the room's usual top edge.
  */
 import { useState } from 'react';
@@ -12,10 +13,14 @@ import Svg, { Defs, Ellipse, RadialGradient, Rect, Stop } from 'react-native-svg
 const ROOM_ART = require('../../../assets/room/living_room.webp');
 
 /** Painted area in room units. */
-const ART_TOP = -200;
+const ART_TOP = -194;
 const ART_H = 520 - ART_TOP;
 /** The colour at the top of the painted wall, used above it on very tall screens. */
-const WALL_TOP = '#FDEDDD';
+const WALL_TOP = '#FCF4E3';
+
+/** Where the two walls meet the floor, and how steeply each wall's base line falls away. */
+export const CORNER = { x: 167, y: 170 } as const;
+export const WALL_SLOPE = { left: 0.563, right: 0.652 } as const;
 
 /** `extra` is how many units of wall to show above the room's usual top edge. */
 export function RoomBackground({ night, dim, extra = 0 }: { night: boolean; dim: boolean; extra?: number }) {
@@ -37,9 +42,9 @@ export function RoomBackground({ night, dim, extra = 0 }: { night: boolean; dim:
           </RadialGradient>
         </Defs>
         {/* warm pool of light around the floor lamp (the lamp itself is a furniture prop) */}
-        <Ellipse cx={292} cy={250} rx={70} ry={70} fill="url(#lamp)" />
+        <Ellipse cx={175} cy={150} rx={70} ry={70} fill="url(#lamp)" />
         {glow && <Rect x={0} y={top} width={400} height={520 - top} fill="#1F2A55" opacity={night ? 0.28 : 0.16} />}
-        {glow && <Ellipse cx={292} cy={215} rx={90} ry={90} fill="url(#lamp)" />}
+        {glow && <Ellipse cx={175} cy={120} rx={90} ry={90} fill="url(#lamp)" />}
         <Rect x={0} y={top} width={400} height={520 - top} fill="url(#vignette)" />
       </Svg>
     </View>
