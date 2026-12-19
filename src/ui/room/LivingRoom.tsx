@@ -10,7 +10,8 @@ import type { Pet } from '../../game/types';
 import { PetBrain, depthScale, ROOM_H, ROOM_W, type Command, type Effect } from '../../pet/brain';
 import { makePuppetValues, Puppet } from '../../pet/Puppet';
 import { POSES, type PoseName } from '../../pet/rig';
-import { Bed, Bowl, Plant, RoomBackground, ToyBasket } from './RoomArt';
+import { FURNITURE_PARTS, furnitureById } from '../../game/furniture';
+import { RoomBackground } from './RoomArt';
 
 /** Room units per source pixel of the pet art: about 170 units tall up front. */
 const PET_UNITS = 0.2;
@@ -39,12 +40,43 @@ interface Prop {
   render: (bowlFill: number) => ReactNode;
 }
 
+/** A painted furniture cut-out from the catalogue, filling its prop box. */
+const art = (id: string, stretch = false) => {
+  const item = furnitureById(id);
+  if (!item) return null;
+  return <Image source={item.image} style={styles.fill} resizeMode={stretch ? 'stretch' : 'contain'} />;
+};
+/** Height in room units for an item `w` units wide, keeping the art's proportions. */
+const hOf = (id: string, w: number) => w / (furnitureById(id)?.aspect ?? 1);
+
 const PROPS: Prop[] = [
-  { key: 'bed', x: 96, y: 352, w: 190, h: 95, anchor: [0.5, 0.62], z: 340, render: () => <Bed part="back" /> },
-  { key: 'bedRim', x: 96, y: 352, w: 190, h: 95, anchor: [0.5, 0.62], z: 362, render: () => <Bed part="front" /> },
-  { key: 'toys', x: 330, y: 344, w: 70, h: 64, anchor: [0.5, 0.9], render: () => <ToyBasket /> },
-  { key: 'bowl', x: 304, y: 474, w: 62, h: 33, anchor: [0.5, 0.85], render: (f) => <Bowl fill={f} /> },
-  { key: 'plant', x: 46, y: 512, w: 110, h: 170, anchor: [0.5, 0.96], render: () => <Plant /> },
+  // the rug lies flat on the floor, so it always sits under the pet
+  { key: 'rug', x: 200, y: 426, w: 262, h: 112, anchor: [0.5, 0.5], z: -1, render: () => art('rug_round', true) },
+  { key: 'sofa', x: 226, y: 318, w: 128, h: hOf('sofa', 128), anchor: [0.5, 0.95], render: () => art('sofa') },
+  { key: 'lamp', x: 292, y: 322, w: 52, h: hOf('floor_lamp', 52), anchor: [0.5, 0.97], render: () => art('floor_lamp') },
+  { key: 'bed', x: 96, y: 352, w: 172, h: hOf('pet_bed', 172), anchor: [0.5, 0.7], z: 340, render: () => art('pet_bed') },
+  {
+    key: 'bedRim',
+    x: 96,
+    y: 352,
+    w: 172,
+    h: hOf('pet_bed', 172),
+    anchor: [0.5, 0.7],
+    z: 362,
+    render: () => <Image source={FURNITURE_PARTS.bedFront} style={styles.fill} resizeMode="contain" />,
+  },
+  { key: 'toys', x: 340, y: 362, w: 74, h: hOf('toy_basket', 74), anchor: [0.5, 0.9], render: () => art('toy_basket') },
+  {
+    key: 'bowl',
+    x: 304,
+    y: 474,
+    w: 66,
+    h: hOf('food_bowl_full', 66),
+    anchor: [0.5, 0.85],
+    render: (f) =>
+      f > 0 ? art('food_bowl_full') : <Image source={FURNITURE_PARTS.bowlEmpty} style={styles.fill} resizeMode="contain" />,
+  },
+  { key: 'plant', x: 46, y: 512, w: 104, h: hOf('plant_tall', 104), anchor: [0.5, 0.96], render: () => art('plant_tall') },
 ];
 
 function isNight() {
@@ -416,6 +448,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
   frameImg: { width: '100%', height: '100%' },
+  fill: { width: '100%', height: '100%' },
   ball: { position: 'absolute', backgroundColor: '#F26B5B', borderWidth: 1.5, borderColor: '#8f7262' },
   bubble: {
     position: 'absolute',
