@@ -333,7 +333,7 @@ export class PetBrain {
       case 'petted': {
         f.pose = 'front';
         f.happy = true;
-        f.head = -0.12 + S(c * 2.4) * 0.06 + (this.stroking ? S(c * 9) * 0.03 : 0);
+        f.head = -0.05 + S(c * 2.4) * 0.03 + (this.stroking ? S(c * 9) * 0.015 : 0);
         f.tail = S(c * 18) * 0.32;
         f.earL = 0.08;
         f.earR = -0.08;
@@ -409,6 +409,14 @@ export class PetBrain {
       case 'stand':
         break;
     }
+
+    // Ears only ever fold in towards the head. Swinging out would open a gap
+    // between the ear and the head layer, since the art behind the ear is cut away.
+    // The front pose's ear cut-outs overlap the head outline, so its ears only
+    // move with the head.
+    const earK = f.pose === 'front' ? 0 : 0.4;
+    f.earL = -Math.abs(f.earL) * earK;
+    f.earR = Math.abs(f.earR) * earK;
 
     if (t >= a.dur) this.advance();
     return f;

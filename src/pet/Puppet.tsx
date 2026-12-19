@@ -4,9 +4,9 @@
  * from Animated values that the room's frame loop sets directly, so animating
  * does not re-render React.
  */
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Animated, Image, StyleSheet, View } from 'react-native';
-import { FUR, HAPPY_HEAD, LINE, POSES, type Layer, type PoseName } from './rig';
+import { FUR, HAPPY_EYES, LINE, POSES, type Layer, type PoseName } from './rig';
 
 export interface PuppetValues {
   oy: Animated.Value;
@@ -86,13 +86,16 @@ function PoseView({ name, k, values, happy, visible }: { name: PoseName; k: numb
   const headHasPivot = pose.layers.some((l) => l.name === 'head');
   const showHappy = happy && name === 'front';
 
-  const renderLayer = (l: Layer) => {
-    const src = l.name === 'head' && showHappy ? HAPPY_HEAD : l.src;
-    const image = (origin: [number, number]) => (
+  const isEar = (l: Layer) => l.name === 'earL' || l.name === 'earR';
+
+  /** Draws a layer, rotating around its pivot; `origin` is the parent's pivot. */
+  const renderLayer = (l: Layer, origin: [number, number] = [0, 0], children?: ReactNode) => {
+    const src = l.src;
+    const image = (o: [number, number]) => (
       <Image
         source={src}
         fadeDuration={0}
-        style={{ position: 'absolute', left: (l.at[0] - origin[0]) * k, top: (l.at[1] - origin[1]) * k, width: l.size[0] * k, height: l.size[1] * k }}
+        style={{ position: 'absolute', left: (l.at[0] - o[0]) * k, top: (l.at[1] - o[1]) * k, width: l.size[0] * k, height: l.size[1] * k }}
       />
     );
     if (!l.pivot) {
@@ -108,13 +111,39 @@ function PoseView({ name, k, values, happy, visible }: { name: PoseName; k: numb
       <Animated.View
         key={l.name}
         pointerEvents="none"
-        style={{ position: 'absolute', left: l.pivot[0] * k, top: l.pivot[1] * k, width: 0, height: 0, transform: [{ rotate: rad(v) }] }}
+        style={{
+          position: 'absolute',
+          left: (l.pivot[0] - origin[0]) * k,
+          top: (l.pivot[1] - origin[1]) * k,
+          width: 0,
+          height: 0,
+          transform: [{ rotate: rad(v) }],
+        }}
       >
+        {children}
         {image(l.pivot)}
         {l.name === 'head' && pose.eyes && !showHappy && <Lids eyes={pose.eyes} k={k} origin={l.pivot} blink={values.blink} />}
+        {l.name === 'head' && showHappy && (
+          <Image
+            source={HAPPY_EYES.src}
+            fadeDuration={0}
+            style={{
+              position: 'absolute',
+              left: (HAPPY_EYES.at[0] - l.pivot[0]) * k,
+              top: (HAPPY_EYES.at[1] - l.pivot[1]) * k,
+              width: HAPPY_EYES.size[0] * k,
+              height: HAPPY_EYES.size[1] * k,
+            }}
+          />
+        )}
       </Animated.View>
     );
   };
+
+  // Ears ride on the head, so turning the head never pulls them apart.
+  const head = pose.layers.find((l) => l.name === 'head');
+  const ears = pose.layers.filter(isEar);
+  const rest = pose.layers.filter((l) => l !== head && !(head && isEar(l)));
 
   return (
     <View
@@ -128,7 +157,8 @@ function PoseView({ name, k, values, happy, visible }: { name: PoseName; k: numb
         opacity: visible ? 1 : 0,
       }}
     >
-      {pose.layers.map(renderLayer)}
+      {rest.map((l) => renderLayer(l))}
+      {head && renderLayer(head, [0, 0], ears.map((e) => renderLayer(e, head.pivot)))}
     </View>
   );
 }

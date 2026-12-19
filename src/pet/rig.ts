@@ -44,6 +44,7 @@ const img = {
   front_earR: require('../../assets/pet/bichon/front_earR.webp'),
   front_tail: require('../../assets/pet/bichon/front_tail.webp'),
   frontb_head: require('../../assets/pet/bichon/frontb_head.webp'),
+  frontb_eyes: require('../../assets/pet/bichon/frontb_eyes.webp'),
   side_body: require('../../assets/pet/bichon/side_body.webp'),
   side_tail: require('../../assets/pet/bichon/side_tail.webp'),
   side_legBN: require('../../assets/pet/bichon/side_legBN.webp'),
@@ -57,7 +58,10 @@ const img = {
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
+/** The front pose's head with happy closed eyes, for avatars. */
 export const HAPPY_HEAD = img.frontb_head;
+/** Soft-edged patch of happy closed eyes, laid over the front pose's head. */
+export const HAPPY_EYES = { src: img.frontb_eyes as ImageSourcePropType, at: [369, 239] as [number, number], size: [310, 157] as [number, number] };
 
 const L = (
   name: LayerName,
@@ -73,11 +77,11 @@ export const POSES: Record<PoseName, Pose> = {
     centerX: 154 + 775 / 2,
     headTop: 110,
     layers: [
-      L('tail', img.q34_tail, [154, 300], [236, 205], [330, 450]),
-      L('earL', img.q34_earL, [410, 221], [107, 219], [505, 245]),
-      L('earR', img.q34_earR, [866, 217], [63, 178], [872, 228]),
-      L('body', img.q34_body, [154, 102], [775, 852]),
-      L('head', img.q34_head, [471, 99], [419, 411], [690, 500]),
+      L('tail', img.q34_tail, [154, 300], [236, 204], [330, 450]),
+      L('earL', img.q34_earL, [410, 221], [141, 219], [505, 245]),
+      L('earR', img.q34_earR, [842, 217], [87, 178], [872, 228]),
+      L('body', img.q34_body, [154, 109], [775, 845]),
+      L('head', img.q34_head, [451, 99], [459, 411], [690, 500]),
     ],
     eyes: [
       [640, 318, 40, 36],
@@ -89,11 +93,11 @@ export const POSES: Record<PoseName, Pose> = {
     centerX: 242 + 532 / 2,
     headTop: 110,
     layers: [
-      L('tail', img.front_tail, [164, 614], [136, 255], [290, 830]),
-      L('earL', img.front_earL, [251, 233], [100, 192], [335, 255]),
-      L('earR', img.front_earR, [697, 223], [99, 201], [715, 240]),
-      L('body', img.front_body, [242, 113], [532, 843]),
-      L('head', img.front_head, [336, 102], [374, 433], [522, 525]),
+      L('tail', img.front_tail, [164, 614], [135, 255], [290, 830]),
+      L('earL', img.front_earL, [251, 233], [109, 192], [335, 255]),
+      L('earR', img.front_earR, [689, 223], [107, 201], [715, 240]),
+      L('body', img.front_body, [242, 111], [545, 845]),
+      L('head', img.front_head, [316, 102], [419, 433], [522, 525]),
     ],
     eyes: [
       [445, 318, 38, 36],

@@ -342,9 +342,9 @@ function Fx({ kind, u }: { kind: Exclude<Effect, null>; u: number }) {
         ]
       : kind === 'hearts'
         ? [
-            { ch: '💗', x: 26, size: 22, delay: 0 },
-            { ch: '💕', x: -40, size: 18, delay: 0.4 },
-            { ch: '💗', x: 4, size: 14, delay: 0.7 },
+            { ch: '💗', x: 40, size: 22, delay: 0 },
+            { ch: '💕', x: -62, size: 18, delay: 0.4 },
+            { ch: '💗', x: -8, size: 14, delay: 0.7 },
           ]
         : [
             { ch: '🫧', x: -44, size: 22, delay: 0 },
@@ -364,7 +364,7 @@ function Fx({ kind, u }: { kind: Exclude<Effect, null>; u: number }) {
             style={{
               position: 'absolute',
               left: it.x * u,
-              top: (kind === 'bubbles' ? 70 : 0) * u,
+              top: (kind === 'bubbles' ? 70 : kind === 'hearts' ? -34 : 0) * u,
               fontSize: it.size * u,
               fontWeight: '800',
               color: '#5B7BD5',
