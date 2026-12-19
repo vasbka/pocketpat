@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Pocket Paws",
+    "slug": "pocketpat",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.vasbka.pocketpaws"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.vasbka.pocketpaws"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "scheme": "pocketpaws",
+    "backgroundColor": "#FFF6EC",
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Pocket Paws uses your photos to bring your pet into the game."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "2c123fc9-8cb5-4b18-b694-e96cd87a917e"
+      }
+    }
+  }
+}
