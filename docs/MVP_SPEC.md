@@ -611,7 +611,7 @@ Why not Firebase: SQL + RLS fits the ledger/economy well, and Edge Functions can
 
 ### 9.3 Photo → 2.5D pet pipeline
 
-**Decided (2026-12-19): the pet is 2.5D**, a soft, volumetric 2D cartoon (rounded shapes, soft shading and gradients, subtle fur, big expressive eyes, coloured outlines) animated as layers in code, with no 3D model. 2.5D is the game's long-term look; no 3D migration is planned. Real test on vasyl's Bichon: 2.5D ≈ $0.10 per image versus ≈ $1.55 per pet for the 3D route (image + 3D model + rig + one walk clip). Test page: [3D vs 2.5D pet](https://claude.ai/artifact/F5doQGXfiFPdsNNjNSFMVy). The exact style variant is still being chosen.
+**Decided (2026-12-19): the pet is 2.5D**, a soft, volumetric 2D cartoon (rounded shapes, soft shading and gradients, subtle fur, big expressive eyes, coloured outlines) animated as layers in code, with no 3D model. 2.5D is the game's long-term look; no 3D migration is planned. Real test on vasyl's Bichon: 2.5D ≈ $0.10 per image versus ≈ $1.55 per pet for the 3D route (image + 3D model + rig + one walk clip). Test page: [3D vs 2.5D pet](https://claude.ai/artifact/F5doQGXfiFPdsNNjNSFMVy). The exact style variant is still being chosen ([art styles page](https://claude.ai/artifact/Wp5LAkvLFhZKvbLyZ32MGe)).
 
 **Goal:** from one photo, automatically produce a recognizable pet in 4–6 base poses, cut into layers, that fits one of a few body templates and can play 30–50 reusable animations. **Dogs and cats only at launch.**
 
@@ -782,4 +782,4 @@ Decided by vasyl on 2026-12-19:
 
 Still open:
 
-1. **Exact art style variant** within soft volumetric 2.5D. Style samples are being prepared to compare.
+1. **Exact art style variant** within soft volumetric 2.5D. Six samples from the Bichon photo are on the [art styles page](https://claude.ai/artifact/Wp5LAkvLFhZKvbLyZ32MGe): soft plush, storybook gouache, chibi kawaii, clay toy, bold sticker, painterly glow. Recommendation: soft plush.
