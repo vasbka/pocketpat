@@ -2,7 +2,7 @@
 
 > **One photo. A whole new life together.**
 
-Status: draft v0.1 · 2026-12-19 · Owner: vasyl
+Status: draft v0.2 · 2026-12-19 · Owner: vasyl
 
 This spec turns the "first version" scope from the game concept (section 18) into something buildable: what's in and out, screens, data model, balance numbers, tech stack, how photo-to-cartoon works, and a milestone plan. All numbers are starting values meant to be tuned in playtests, and they live in one config file (`src/game/balance.ts`) so they can change without code changes elsewhere.
 
@@ -20,7 +20,7 @@ This spec turns the "first version" scope from the game concept (section 18) int
 
 | Feature | MVP shape |
 |---|---|
-| Personalized pet from a photo | Upload 1 photo → AI generates a cartoon pet with a set of poses/expressions. "Adopt" path for people without a pet. |
+| Personalized pet from a photo | Dogs and cats only. Upload 1 photo → AI generates a 2.5D cartoon pet in 4–6 poses on a body template. "Adopt" path for people without a pet. |
 | Feeding, sleeping, playing, bathing | 6 needs, 6 care actions, offline decay with a safety floor. |
 | Pet emotions and reactions | Mood from needs + personality; per-action reactions; personality-specific refusals. |
 | Growth and leveling | Levels 1–20 in MVP (Baby, Toddler, Junior). XP curve defined to 100 for later. |
@@ -43,7 +43,11 @@ Memory album, cooking/crafting, multiple pets, family mode, social, dream world,
 | **6 needs instead of 8.** Thirst is folded into Hunger (bowl = food + water); Activity is folded into Fun. | 8 bars on a phone screen is noisy and doubles the chores. Thirst and Activity come back with the kitchen and garden rooms. |
 | **Level cap 20.** | Covers 3 life stages (~7 weeks of play), enough to test retention. Later stages need content we don't have yet. |
 | **No IAP or ads at launch.** Gems are earn-only. | Validate fun first. Store review is simpler. Wiring is in place for M6. |
-| **Pet art = AI-generated sprite set + code animation** (not a 3D rig). | Fastest way to get "that's my dog" quality on a small team. See §9.3. |
+| **2.5D pet** (decided by vasyl): AI-generated base poses cut into layers and animated in code on a few body templates. No 3D. | Best likeness and lowest cost in our tests (~$0.10/image vs ~$1.55/pet for 3D). See §9.3. |
+| **Dogs and cats only** at launch. | Body templates only need to cover 8 body types. |
+| **iOS and Android together** (decided by vasyl). | Expo builds both from one codebase. |
+| **English, Russian and Spanish** at launch (decided by vasyl). | See §9.6. |
+| **Name: Pocket Paws** (decided by vasyl). | Still needs a store and domain availability check. |
 | **Supabase backend.** | Auth, Postgres, storage and server functions in one service, with a generous free tier. |
 
 ---
@@ -71,10 +75,10 @@ Navigation: one main **Home** screen with the pet; everything else is a bottom s
 |---|---|---|---|
 | S1 | **Splash / Welcome** | First launch | Logo, "Bring your pet home" / "Adopt a pet" buttons, sign-in later. |
 | S2 | **Photo capture** | Get the source photo | Camera or library picker, framing guide, tips ("face visible, good light, one pet"). |
-| S3 | **Pet details** | Onboarding form | Name, species (auto-detected, editable), gender, birthday, favorite food (pick 1 of 8), personality (pick up to 3 traits), favorite activity (pick 1), style (Classic / Chibi / Painterly), "Start as a baby" toggle. |
+| S3 | **Pet details** | Onboarding form | Name, species (dog or cat, auto-detected), body type (auto-detected, editable), gender, birthday, favorite food (pick 1 of 8), personality (pick up to 3 traits), favorite activity (pick 1), "Start as a baby" toggle. |
 | S4 | **Generating** | Hide ~30–90 s wait | Progress animation, fun facts, the form from S3 is shown here to fill while waiting (S2 → S4 with S3 inside). |
-| S5 | **Reveal & confirm** | Recognition moment | Generated pet, "That's them!" / "Try again" (2 free retries) / tweak (fur color, eye color, ear shape sliders on a fallback template). |
-| S6 | **Adopt** | No-photo path | Pick species (dog, cat, rabbit, hamster, bird), breed/color presets, then S3. |
+| S5 | **Reveal & confirm** | Recognition moment | Generated pet, already animated in the three-quarter view, "That's them!" / "Try again" (2 free retries) / change body type. |
+| S6 | **Adopt** | No-photo path | Pick dog or cat, body type and colour presets, then S3. |
 | S7 | **Arrival cutscene** | First session | Cardboard box opens: blanket, toy, welcome letter written in the pet's voice using its name and traits. |
 | S8 | **Home (room)** | Main screen | Room with furniture, pet walking/idling, need ring around the pet's avatar button, care action dock (Feed, Sleep, Play, Bathe, Pet, Explore). Event bubble when a random event is pending. |
 | S9 | **Pet card** | Stats | Level and XP bar, life stage, 6 need bars, mood, personality radar (10 traits), hearts, days together. |
@@ -210,11 +214,11 @@ First-session boost: the first day's tutorial missions give 300 bonus XP so the 
 
 | Stage | Levels | Visual | Unlocks in MVP |
 |---|---|---|---|
-| 🍼 Baby | 1–5 | Baby sprite set (bigger head, smaller body) | Feed, Sleep, Pet, Bathe, Neighborhood (L1), Park (L3) |
-| 🧸 Toddler | 6–10 | Same sprites, scale 0.85→1.0 tween | Play with toys, Fetch (L6), Forest (L6), Food Catcher (L8), Beach (L10) |
-| 🎾 Junior | 11–20 | Adult sprite set | Memory Match (L11), Mountains (L15), trick animations (L12, L16, L20) |
+| 🍼 Baby | 1–5 | Baby proportions (head ×1.25, body ×0.8) | Feed, Sleep, Pet, Bathe, Neighborhood (L1), Park (L3) |
+| 🧸 Toddler | 6–10 | Proportions tween toward adult | Play with toys, Fetch (L6), Forest (L6), Food Catcher (L8), Beach (L10) |
+| 🎾 Junior | 11–20 | Adult proportions | Memory Match (L11), Mountains (L15), trick animations (L12, L16, L20) |
 
-"Keep baby look" toggle (S23) keeps the baby sprite set forever. If the player starts as an adult (not baby), Baby/Toddler use the adult sprite set at smaller scale.
+"Keep baby look" toggle (S23) keeps the baby look forever. Baby and Toddler looks come from the same layers (bigger head, smaller body and legs), so they cost nothing extra to generate.
 
 Each level up gives 50 coins + 2 gems; each stage up gives 200 coins + 10 gems + 1 exclusive accessory.
 
@@ -307,7 +311,7 @@ Slots: **Head**, **Eyes**, **Neck**, **Body**, **Back**.
 | 29 | Toddler stage badge | Neck | – | Stage reward (L6) | 🔵 |
 | 30 | Junior crown | Head | – | Stage reward (L11) | 🟣 |
 
-Accessories are drawn as separate layers anchored to points on the pet sprite (head top, eye line, neck, torso, back), defined per generated pet. See §9.3.
+Accessories are separate layers attached to anchors on the body template (head top, eye line, neck, back) and follow that layer as it moves. Body-slot items (sweaters, shirts) need one fitted version per body template (8), so keep that slot small in MVP. See §9.3.
 
 ### 6.3 Food (8)
 
@@ -437,7 +441,10 @@ The client holds the full game state and simulates it locally (offline-first). T
 ### 8.1 Client types (TypeScript)
 
 ```ts
-type Species = 'dog' | 'cat' | 'rabbit' | 'hamster' | 'bird' | 'other';
+type Species = 'dog' | 'cat';                          // more species later
+type BodyTemplate = 'small_fluffy_dog' | 'small_shorthair_dog' | 'compact_dog'
+                  | 'long_dog' | 'medium_dog' | 'large_dog'
+                  | 'shorthair_cat' | 'longhair_cat';
 type Trait = 'lazy' | 'playful' | 'curious' | 'affectionate' | 'independent'
            | 'foodie' | 'mischievous' | 'intelligent' | 'brave' | 'shy';
 type NeedKey = 'hunger' | 'energy' | 'hygiene' | 'fun' | 'affection' | 'curiosity';
@@ -451,14 +458,14 @@ interface Pet {
   name: string;
   species: Species;
   breed?: string;
+  bodyTemplate: BodyTemplate;
   gender: 'male' | 'female' | 'unknown';
   birthday?: string;               // ISO date
   adoptedAt: string;               // first day together
   favoriteFoodId: string;
   favoriteActivity: 'fetch' | 'cuddles' | 'walks' | 'naps' | 'treats' | 'exploring';
-  artStyle: 'classic' | 'chibi' | 'painterly';
   keepBabyLook: boolean;
-  appearance: PetAppearance;        // generated sprite set
+  appearance: PetAppearance;        // generated 2.5D layers
   traits: Record<Trait, number>;    // 0–100
   needs: Record<NeedKey, number>;   // 0–100
   isAsleep: boolean;
@@ -472,13 +479,17 @@ interface Pet {
 interface PetAppearance {
   sourcePhotoPath: string;          // private storage path
   generationId: string;
-  sprites: Record<SpriteKey, string>;   // URLs of transparent PNGs
-  anchors: Record<Slot, { x: number; y: number; scale: number; rot: number }>;
+  poses: Record<PoseKey, PoseLayers>;  // cut layers per base pose
   palette: { primary: string; secondary: string; eyes: string };  // for fallback/UI tint
   isTemplate: boolean;              // true for adopt / fallback pets
 }
-type SpriteKey = 'idle' | 'happy' | 'sad' | 'sleep' | 'eat' | 'play'
-               | 'dirty' | 'surprised' | 'baby_idle' | 'baby_happy' | 'baby_sleep';
+type PoseKey = 'stand_q34' | 'sit_front' | 'stand_side' | 'lie_q34' | 'sleep_side' | 'play_bow';
+type LayerKey = 'head' | 'ear_l' | 'ear_r' | 'body' | 'legs_front' | 'legs_back' | 'tail';
+interface PoseLayers {
+  layers: Partial<Record<LayerKey, { url: string; x: number; y: number; pivotX: number; pivotY: number; z: number }>>;
+  eyes: { l: { x: number; y: number; r: number }; r: { x: number; y: number; r: number } };  // painted blinks
+  anchors: Partial<Record<Slot, { layer: LayerKey; x: number; y: number; scale: number; rot: number }>>;
+}
 
 interface Wallet { coins: number; gems: number; }
 
@@ -530,7 +541,7 @@ Static content (items, foods, locations, events, missions, reactions, balance nu
 | `profiles` | `id (= auth.uid)`, `created_at`, `timezone`, `locale`, `push_token` | One row per user. Anonymous auth on first launch, link Apple/Google later. |
 | `pets` | `id`, `owner_id`, `name`, `species`, … `traits jsonb`, `needs jsonb`, `level`, `xp`, `hearts`, `status`, `last_tick_at`, `state_version int` | `state_version` for optimistic concurrency on sync. |
 | `pet_generations` | `id`, `pet_id`, `status (queued/running/done/failed/rejected)`, `source_path`, `style`, `provider`, `model`, `cost_cents`, `error`, `created_at`, `finished_at` | One row per generation attempt. Counts retries. |
-| `pet_sprites` | `generation_id`, `key`, `path`, `width`, `height` | Transparent PNG/WebP per sprite key. |
+| `pet_poses` | `generation_id`, `pose_key`, `rig jsonb`, `layer_paths jsonb` | Cut layers (transparent WebP) and pivots/anchors per base pose. |
 | `wallets` | `user_id`, `coins`, `gems` | Changes only through server functions. |
 | `ledger` | `id`, `user_id`, `currency`, `delta`, `reason`, `ref_id`, `created_at` | Append-only; every currency change. Debugging and anti-cheat. |
 | `inventory` | `user_id`, `item_id`, `qty` | Food and collectibles. |
@@ -582,7 +593,7 @@ Row-level security: every table is readable/writable only by its owner (`owner_i
 | Navigation | **expo-router** | File-based routes for S1–S23. |
 | State | **Zustand** + `persist` middleware on MMKV (`react-native-mmkv`) | Single `gameStore` with slices: pet, wallet, inventory, room, daily, adventure. |
 | Game loop | A pure TypeScript `simulate(state, fromTime, toTime)` module in `src/game/` | No React inside; unit tested with Jest. Same code runs in the Edge Function (Deno) for server replay. |
-| Rendering & animation | **react-native-reanimated** + **@shopify/react-native-skia** | Room as a Skia canvas: tile floor, wallpaper, furniture sprites, pet layers. |
+| Rendering & animation | **react-native-reanimated** + **@shopify/react-native-skia** | Room as depth-layered scenes; pet as a layered rig per body template (§9.3). The prototype's layered Bichon (`src/pet/`) is the starting point. |
 | Gestures | **react-native-gesture-handler** | Petting (rub), dragging furniture, mini-games. |
 | Images | **expo-image**, **expo-image-picker**, **expo-camera**, **expo-image-manipulator** | Resize source photo to ≤ 1536 px before upload. |
 | Sound | **expo-audio** | SFX + 1 ambient loop. |
@@ -594,46 +605,102 @@ Row-level security: every table is readable/writable only by its owner (`owner_i
 
 ### 9.2 Backend
 
-**Supabase**: Postgres + Row Level Security, Auth (anonymous → Apple/Google linking), Storage (private bucket `pet-photos`, public-read-by-signed-URL bucket `pet-sprites`), Edge Functions (Deno), Realtime (generation job status), cron (`pg_cron`).
+**Supabase**: Postgres + Row Level Security, Auth (anonymous → Apple/Google linking), Storage (private bucket `pet-photos`, bucket `pet-art` served by signed URL), Edge Functions (Deno), Realtime (generation job status), cron (`pg_cron`).
 
 Why not Firebase: SQL + RLS fits the ledger/economy well, and Edge Functions can share the TypeScript `simulate` module. Either would work.
 
-### 9.3 Photo → cartoon pet pipeline
+### 9.3 Photo → 2.5D pet pipeline
 
-**Goal:** a consistent, recognizable cartoon character with ~8–11 pose/expression sprites, with transparent backgrounds, that the app can animate and dress.
+**Decided (2026-12-19): the pet is 2.5D**, a soft, volumetric 2D cartoon (rounded shapes, soft shading and gradients, subtle fur, big expressive eyes, coloured outlines) animated as layers in code, with no 3D model. 2.5D is the game's long-term look; no 3D migration is planned. Real test on vasyl's Bichon: 2.5D ≈ $0.10 per image versus ≈ $1.55 per pet for the 3D route (image + 3D model + rig + one walk clip). Test page: [3D vs 2.5D pet](https://claude.ai/artifact/F5doQGXfiFPdsNNjNSFMVy). The exact style variant is still being chosen.
+
+**Goal:** from one photo, automatically produce a recognizable pet in 4–6 base poses, cut into layers, that fits one of a few body templates and can play 30–50 reusable animations. **Dogs and cats only at launch.**
+
+#### Views and base poses
+
+| Pose | View | Used for |
+|---|---|---|
+| Standing | Three-quarter (**main view**) | Default in the room, feeding, playing |
+| Sitting | Front | Petting, reactions, eye contact with the player |
+| Standing / walking | Side | Walking and running across the room, adventures |
+| Lying down | Three-quarter | Resting, watching TV |
+| Sleeping curled up | Side | Sleep, naps in boxes and beds |
+| Play bow | Three-quarter | Play, fetch, excitement |
+
+Back view is later. Eyes are always visible in the main view, because eye contact drives attachment.
+
+#### Body templates
+
+One rig per body type, not one rig for every animal. Each template defines the layer list (head, ears, body, front legs, back legs, tail, eyes, mouth), pivot points, accessory anchors and the animation clips.
+
+| Template | Example breeds |
+|---|---|
+| Small fluffy dog | Bichon, Pomeranian, Maltese |
+| Small short-haired dog | Chihuahua, Miniature Pinscher |
+| Compact dog | French Bulldog, Pug |
+| Long-bodied dog | Dachshund, Corgi |
+| Medium athletic dog | Beagle, Border Collie |
+| Large dog | Labrador, Golden Retriever |
+| Short-haired cat | Siamese, domestic shorthair |
+| Long-haired cat | Persian, Maine Coon |
+
+The vision step picks the template from the photo; the player can change it on S5.
+
+#### Pipeline
 
 ```
 App                          Edge Function / worker                           Providers
 ───                          ──────────────────────                           ─────────
 pick photo → resize/compress
 upload to pet-photos/ ─────► POST /pets/generate
-                              1. Validate: is there exactly one animal?        vision model
-                                 species + breed guess + fur colors            (classify + describe)
-                              2. Generate MASTER portrait from photo           image-to-image model
-                                 + style prompt + description                  (edit / reference mode)
-                              3. Generate pose/expression sprites using the    image-to-image model
-                                 master as reference (idle, happy, sad,        (same character, N calls
-                                 sleep, eat, play, dirty, surprised,           or one sprite-sheet call)
-                                 + 3 baby variants)
-                              4. Background removal → transparent PNG          bg-removal model
-                              5. Auto-anchor accessory points                  keypoint/vision model or
-                                 (head top, eyes, neck, torso, back)           template defaults per species
-                              6. Write sprites to storage, mark job done
+                              1. Validate: exactly one dog or cat?             vision model
+                                 breed guess → body template, fur colours
+                              2. MASTER: three-quarter standing pose from      image-to-image
+                                 photo + style prompt, on flat #00FF00         (Nano Banana tested)
+                              3. Other base poses with the master as the       image-to-image
+                                 only reference (ideally 2–3 poses per call
+                                 as a sprite sheet, to save cost)
+                              4. Chroma-key → transparent PNG                  in code
+                              5. Cut each pose into the template's layers,     segmentation / keypoint
+                                 find pivots and accessory anchors             model + template masks
+                              6. QA: similarity to master, clean alpha,        vision model
+                                 layer count; retry a pose if it fails
+                              7. Write layers + rig JSON, mark job done
 app ◄──── Realtime update ────┘
 reveal (S5)
 ```
 
-Details:
+- **Model.** Nano Banana (Google's Gemini image model) through Tripo was used in the tests: 10 credits ≈ $0.10 per image, and it keeps the head in the same place between poses, which makes pose swaps line up. Keep an `ImageProvider` interface so GPT Image or FLUX Kontext can be swapped in if they test better.
+- **Consistency.** Every pose after the master uses the master (not the raw photo) as its only reference, plus the fixed style prompt and the vision description.
+- **Blinks and expressions** are painted in code (eyelid layer, eye shine, mouth shapes), not generated. In testing, asking the model for closed eyes produced a wink.
+- **Animation.** A layered skeletal rig per body template, driven by the 6 base poses: breathing, blinking, head tilt, ear twitch, tail wag, walk cycle, jump, eat, lean into a stroke, yawn, sniff, scratch, and so on. Target: 30–50 reusable clips. Personality sets how often each idle clip plays (a Lazy pet yawns and lies down more; a Playful one brings toys).
+- **Life stages.** Baby look = the same layers with the head scaled up and body and legs scaled down, so no extra generation is needed.
+- **Accessories** attach to template anchors (head top, eyes, neck, back) per pose and follow the layer they're attached to. Hats, glasses, collars, bow ties, crowns, wings and backpacks fit this; full-body costumes and shoes need per-template art and come later.
+- **Fallbacks.** If validation fails (no dog or cat, several animals, people), ask for another photo. If generation fails twice or the player rejects 3 results, offer a hand-made template pet for their body type, tinted with the fur colours from step 1. The adopt path uses the same template pets.
+- **Privacy.** Source photos are private, used only for generation, and deletable from Settings. Account deletion removes photos and art. Pick providers whose API terms don't train on uploads, and say so in the privacy policy and store privacy labels.
 
-- **Model choice.** Use a provider abstraction (`ImageProvider` interface) so we can swap models. Candidates at time of writing are OpenAI's GPT Image models (image edit with reference images) and Black Forest Labs' FLUX.1 Kontext (character-consistent image editing), available directly or through hosts like Replicate or fal. Pick by a blind test on ~30 real pet photos for: likeness, consistency across sprites, clean silhouette, cost, and latency. Prices move fast, so check current per-image pricing before M2.
-- **Consistency.** Step 3 always passes the master portrait (not the raw photo) as the reference, with a fixed style prompt and the vision description (e.g. "white fluffy Bichon Frise, black round eyes, black nose, curly fur, pink tongue"). Generating all poses in one sprite-sheet image and slicing it is a cheaper option to test.
-- **Style presets.** Classic (clean outlines, flat shading), Chibi (big head), Painterly (soft brush). One style prompt each, stored in config.
-- **Animation.** Sprites are not frame-by-frame animation. The app animates them with transforms: breathing (scale-Y 1.0↔1.02), bounce, squash-and-stretch on jumps, tilt, walk bob, blink (eye-closed sprite or an eyelid overlay), tail-wag overlay for dog/cat templates. Swapping sprites on state changes (idle → eat → happy) sells the "alive" feeling cheaply.
-- **Life stages.** Baby sprites (bigger head, smaller body) are generated in the same job. Toddler reuses baby sprites scaled up; Junior uses adult sprites.
-- **Fallbacks.** If validation fails (no animal, several animals, NSFW, human face), ask for another photo. If generation fails twice or the player rejects 3 results, offer the **template pet**: a hand-made species rig (dog, cat, rabbit, hamster, bird) tinted with the palette extracted in step 1. The adopt path uses the same templates.
-- **Cost and limits.** Budget per pet = (1 vision + 1 master + ~10 sprites + bg removal) × up to 3 attempts. Set a hard per-user limit (3 generations at launch) and a daily global spend cap in config; log `cost_cents` per job.
-- **Latency.** Target < 90 s end to end. Step 3's calls run in parallel. The player fills in the S3 form while S4 waits.
-- **Privacy.** Source photos are private, used only for generation, deletable from Settings. Account deletion removes photos and sprites. Photos are not used to train models (pick providers whose API terms allow this). Privacy policy and App Store privacy labels must say so.
+#### Targets and budget
+
+| Metric | Target |
+|---|---:|
+| Average generation cost per pet, **including retries** | **≤ $0.50** (vasyl's budget) |
+| Fully automatic success (no manual fixes) | ≥ 90% at first, manual fixes < 1% at scale |
+| Time from upload to reveal | < 60 s |
+| Owners who say "that's my pet" | ≥ 85% |
+| Reusable animations | 30+ |
+
+At ~$0.10 per image, 6 separate poses already cost ~$0.60–0.70 before retries, so the budget only works if poses are batched: e.g. 1 master + 2 sprite-sheet calls of 2–3 poses each ≈ $0.30, leaving room for one retry. Batching has to be proven in M2. Enforce a per-user limit (3 generations at launch), a global daily spend cap, and log `cost_cents` per job.
+
+#### Validation tests before building on it (M2)
+
+1. **Consistency:** 20 very different dogs and cats stay recognizable across standing, sitting and sleeping.
+2. **Animation:** the Bichon walks, sits down, sleeps, eats, jumps, gets petted and plays with a ball.
+3. **Accessories:** the same hat, collar and glasses fit several body templates while moving.
+4. **Automatic generation:** a random photo becomes a fully animated pet with no manual editing (the most important test; cutting layers was done by hand so far).
+5. **Economics:** measured cost including retries stays ≤ $0.50.
+
+#### Rooms
+
+Rooms are illustrated "dollhouse" scenes with a fixed camera and slight perspective, built from depth layers: background (sky, weather), back wall (windows, pictures), rear furniture, the pet's floor area, front furniture, foreground effects. The pet walks between these layers (behind the sofa, under the table, into the box). Players swipe between rooms; there is no free camera. MVP has one room.
 
 ### 9.4 Repo layout
 
@@ -655,9 +722,17 @@ docs/                   this spec
 
 ### 9.5 Art production for MVP
 
-Needed besides generated pets: 30 furniture sprites, 30 accessories (layer art, 3 views not needed; front ¾ view only), 6 wallpapers, 6 floors, 8 foods, ~30 collectibles, 5 location backgrounds, 25 event illustrations (can be text + pet sprite + 1 prop), 5 template pet rigs, UI kit and icons. All in one consistent flat style that matches the "Classic" pet style. Use AI-assisted generation with a fixed style guide plus manual cleanup, or a freelance illustrator for templates and furniture.
+Needed besides generated pets: 8 body-template rigs (layer list, pivots, anchors, 30–50 animation clips shared across templates where possible), 8 template pets for adopt/fallback, 30 furniture items, 30 accessories (head/eyes/neck/back items fit all templates; body items need one version per template), 6 wallpapers, 6 floors, 8 foods, ~30 collectibles, 5 location backgrounds, 25 event illustrations (pet + 1 prop + text), UI kit and icons. Everything uses the same soft volumetric 2.5D style as the pets, drawn for the three-quarter room view. Use AI-assisted generation with a fixed style prompt plus manual cleanup, or a freelance illustrator for templates and furniture.
 
----
+### 9.6 Languages
+
+English, Russian and Spanish at launch.
+
+- `expo-localization` picks the device language; `i18next` + `react-i18next` for UI strings; ICU plurals (Russian needs one/few/many forms).
+- All content text (reactions, events, adventure stories, missions, item names) lives in the content JSON with `en`, `ru`, `es` keys. Budget ~25k words of content per language; write in English, translate with AI, then a native-speaker review pass before beta.
+- Text that uses the pet's name and gender goes through templates with gendered variants for Russian and Spanish (e.g. "{name} нашёл/нашла…").
+- Store listings, screenshots and the privacy policy in all three languages.
+- UI must allow ~30% longer strings (Russian and Spanish run longer than English).
 
 ## 10. Milestones
 
@@ -665,15 +740,15 @@ Assumes 1–2 developers. Durations are rough.
 
 | Milestone | Duration | Scope | Exit criteria |
 |---|---:|---|---|
-| **M0 — Foundations** | 1 wk | Expo app with expo-router, TS, lint, Jest, EAS dev builds on iOS/Android, Supabase project, migrations, anonymous auth, Sentry, PostHog. Content JSON schema. | Dev build installs from EAS; CI runs tests. |
+| **M0 — Foundations** | 1 wk | Expo app with expo-router, TS, lint, Jest, i18n setup (en/ru/es), EAS dev builds on iOS/Android, Supabase project, migrations, anonymous auth, Sentry, PostHog. Content JSON schema. | Dev build installs from EAS; CI runs tests. |
 | **M1 — Living pet (core loop)** | 2 wk | `src/game/simulate` with needs/decay/offline rules/mood/traits; Home screen with a template pet, 6 care actions, reactions, sleep/night mode, Pet card, level/XP, hearts. Local persistence. (The prototype being built now feeds this milestone.) | Internal playtest: 5 people play for 3 days, pet feels alive, no dead time in the first session. |
-| **M2 — Photo → pet** | 2 wk | Onboarding S1–S7, generation pipeline with provider abstraction, bg removal, anchors, reveal/retry, templates fallback, adopt path, cost logging, limits. | ≥ 70% "That's them!" on 30 test photos; p90 latency < 120 s; cost per pet within budget. |
+| **M2 — Photo → pet** | 3 wk | Run the 5 validation tests in §9.3 first. Then onboarding S1–S7, generation pipeline with provider abstraction, chroma-key, automatic layer cutting and anchors, 8 body templates, reveal/retry, template fallback, adopt path, cost logging, limits. | Targets in §9.3 met on 20+ real dog and cat photos: ≥ 90% automatic, < 60 s, ≤ $0.50 per pet with retries, ≥ 85% "that's my pet". |
 | **M3 — Home, shop, wardrobe** | 2 wk | Room canvas with grid placement, 30 furniture + interactions, wallpapers/floors, Shop, wallet, ledger, server `shop/buy`, 30 accessories on anchor points, Wardrobe. | Buy → place → pet uses item on its own within 2 min. Accessories sit right on 90% of test pets. |
 | **M4 — Adventures & mini-games** | 3 wk | 5 locations, timers on server time, loot, 20 choice events, results, local notifications; Fetch, Food Catcher, Memory Match with rewards and daily caps. | Full day loop playable; adventures survive app kill/restart and clock changes. |
 | **M5 — Life & retention** | 2 wk | Random events engine + 25 events, Welcome Back summary, caretaker/vacation, daily login calendar, missions, sync function with server replay, push notifications, settings/account linking/delete. | 1-week closed beta (TestFlight + Play internal testing) with 20–50 players; analytics funnel works. |
-| **M6 — Polish & soft launch** | 2 wk | Tuning from beta data, SFX/music, onboarding polish, store listing, privacy policy, App Store/Play review. Optional: RevenueCat + first cosmetic packs behind a flag. | Soft launch in 1–2 test markets. Watch D1/D7 and generation cost. |
+| **M6 — Polish & soft launch** | 2 wk | Tuning from beta data, SFX/music, onboarding polish, Russian/Spanish review pass, store listings in 3 languages, privacy policy, App Store/Play review. Optional: RevenueCat + first cosmetic packs behind a flag. | Soft launch in 1–2 test markets. Watch D1/D7 and generation cost. |
 
-**Total: ~14 weeks.**
+**Total: ~15 weeks.**
 
 ### Launch metrics dashboard
 
@@ -685,18 +760,26 @@ Install → photo uploaded → generation success → kept pet → first feed �
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Generated pet doesn't look like the real one | Kills the core promise | Blind model test before M2; master-portrait reference; tweak sliders; 2 free retries; template fallback. |
+| Generated pet doesn't look like the real one | Kills the core promise | Validation tests before M2; master-portrait reference; 2 free retries; template fallback. |
+| Automatic layer cutting fails on some breeds | Manual work per pet, doesn't scale | Body-template masks guide the cut; QA step retries bad poses; template fallback. Tested in M2 before anything else is built on it. |
+| One rig looks wrong across very different breeds | Unnatural movement | 8 body templates instead of one rig. |
 | Inconsistent sprites (pet looks different in each pose) | Breaks immersion | Generate poses from the master; sprite-sheet option; keep pose count small; reject on similarity score below a threshold. |
-| Generation cost at scale | Burns money pre-revenue | Per-user limit, global daily cap, cheapest model that passes the test, cache, consider on-device bg removal. |
+| Generation cost above $0.50 per pet | Burns money pre-revenue | Batch poses into sprite sheets, per-user limit, global daily cap, chroma-key instead of a background-removal model. |
 | Care loop gets repetitive | Retention drop after D3 | Events, reactions and pet-driven furniture use are first-class; tune event frequency from data. |
 | Time cheating (device clock) | Free adventure skips | Server time for adventures and daily resets; replay on sync. |
 | App Store review: AI-generated content, user photos | Rejection / delays | Moderation step, report/regenerate, clear privacy policy, photo deletion. |
 | Name availability ("Pocket Paws") | Rebrand cost | Run the name check before store listing (M5). |
 
-## 12. Open questions for vasyl
+## 12. Decisions and open questions
 
-1. **Platforms:** iOS + Android together at launch, or one first?
-2. **Languages:** English only for MVP, or also Ukrainian/others?
-3. **Generation budget:** what's an acceptable cost per kept pet during beta (e.g. €0.50, €1)?
-4. **Art style:** which of Classic / Chibi / Painterly should be the default (and is 3 too many for MVP)?
-5. **Final name:** keep "Pocket Paws" as the working title?
+Decided by vasyl on 2026-12-19:
+
+- iOS and Android together at launch.
+- English, Russian and Spanish.
+- Generation budget: up to $0.50 per pet.
+- Name: Pocket Paws (availability check still to do).
+- 2.5D pet in a soft volumetric cartoon style, three-quarter main view, body templates, dogs and cats only at launch.
+
+Still open:
+
+1. **Exact art style variant** within soft volumetric 2.5D. Style samples are being prepared to compare.
