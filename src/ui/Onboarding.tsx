@@ -2,21 +2,24 @@ import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SPECIES, TRAITS } from '../game/data';
+import { canDrawPets } from '../net/petArt';
 import { HAPPY_HEAD } from '../pet/rig';
 import type { Species, TraitKey } from '../game/types';
 import { colors, shadow } from './theme';
 
 interface Props {
   onDone: (opts: { name: string; species: Species; photoUri: string | null; traits: TraitKey[] }) => void;
+  /** Answers from a previous go, when coming back to pick another photo. */
+  initial?: { name: string; species: Species; traits: TraitKey[] };
 }
 
 const MAX_TRAITS = 3;
 
-export function Onboarding({ onDone }: Props) {
-  const [name, setName] = useState('');
-  const [species, setSpecies] = useState<Species>('dog');
+export function Onboarding({ onDone, initial }: Props) {
+  const [name, setName] = useState(initial?.name ?? '');
+  const [species, setSpecies] = useState<Species>(initial?.species ?? 'dog');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [traits, setTraits] = useState<TraitKey[]>([]);
+  const [traits, setTraits] = useState<TraitKey[]>(initial?.traits ?? []);
 
   const toggleTrait = (t: TraitKey) =>
     setTraits((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : cur.length < MAX_TRAITS ? [...cur, t] : cur));
@@ -24,9 +27,9 @@ export function Onboarding({ onDone }: Props) {
   const pickPhoto = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.6,
+      // No square crop: the painter needs the whole body, paws and tail included.
+      allowsEditing: false,
+      quality: 0.7,
     });
     if (!res.canceled && res.assets[0]) setPhotoUri(res.assets[0].uri);
   };
@@ -48,9 +51,19 @@ export function Onboarding({ onDone }: Props) {
           )}
           <Text style={styles.photoHint}>{photoUri ? 'Change photo' : 'Add a photo (optional)'}</Text>
         </Pressable>
-        <Text style={styles.note}>
-          In the full game your photo becomes your own cartoon pet. In this prototype every pet uses the Bichon art, and your photo hangs on the wall.
-        </Text>
+        {canDrawPets ? (
+          <View style={styles.tip}>
+            <Text style={styles.tipTitle}>📸 For the best likeness</Text>
+            <Text style={styles.tipText}>• The whole pet in the photo, from nose to tail and down to the paws</Text>
+            <Text style={styles.tipText}>• From the side or at an angle, not only the face</Text>
+            <Text style={styles.tipText}>• Good light, one pet, nothing covering them</Text>
+            <Text style={styles.note}>We paint your pet from this photo. If it's not quite right, you get one free redraw.</Text>
+          </View>
+        ) : (
+          <Text style={styles.note}>
+            Drawing pets from photos isn't switched on in this build, so your pet uses the stand-in art and your photo hangs on the wall.
+          </Text>
+        )}
       </View>
 
       <View style={styles.card}>
@@ -106,7 +119,7 @@ export function Onboarding({ onDone }: Props) {
         style={[styles.cta, !ready && { opacity: 0.4 }]}
         accessibilityRole="button"
       >
-        <Text style={styles.ctaText}>📦 Open the box</Text>
+        <Text style={styles.ctaText}>{photoUri && canDrawPets ? `🖌️ Draw ${name.trim() || 'my pet'}` : '📦 Open the box'}</Text>
       </Pressable>
     </ScrollView>
   );
@@ -130,6 +143,9 @@ const styles = StyleSheet.create({
   photoImg: { width: 120, height: 120, borderRadius: 60 },
   photoPet: { width: 110, height: 126 },
   photoHint: { color: colors.accentDark, fontWeight: '700' },
+  tip: { backgroundColor: '#FFF3E8', borderRadius: 12, padding: 12, gap: 3 },
+  tipTitle: { fontSize: 14, fontWeight: '700', color: colors.ink, marginBottom: 2 },
+  tipText: { fontSize: 13, color: colors.ink },
   cta: { backgroundColor: colors.accent, borderRadius: 18, padding: 18, alignItems: 'center', ...shadow },
   ctaText: { color: 'white', fontSize: 20, fontWeight: '800' },
 });

@@ -6,7 +6,8 @@
  */
 import { memo, type ReactNode } from 'react';
 import { Animated, Image, StyleSheet, View } from 'react-native';
-import { FUR, HAPPY_EYES, LINE, POSES, type Layer, type PoseName } from './rig';
+import type { PetArt } from './art';
+import { FUR, LINE, type Layer, type PoseName } from './rig';
 
 export interface PuppetValues {
   oy: Animated.Value;
@@ -34,6 +35,7 @@ interface Props {
   /** Screen pixels per source pixel. */
   k: number;
   values: PuppetValues;
+  art: PetArt;
 }
 
 function Lids({ eyes, k, origin, blink }: { eyes: [number, number, number, number][]; k: number; origin: [number, number]; blink: Animated.Value }) {
@@ -81,10 +83,11 @@ function Lids({ eyes, k, origin, blink }: { eyes: [number, number, number, numbe
   );
 }
 
-function PoseView({ name, k, values, happy, visible }: { name: PoseName; k: number; values: PuppetValues; happy: boolean; visible: boolean }) {
-  const pose = POSES[name];
+function PoseView({ name, k, values, happy, visible, art }: { name: PoseName; k: number; values: PuppetValues; happy: boolean; visible: boolean; art: PetArt }) {
+  const pose = art.poses[name];
   const headHasPivot = pose.layers.some((l) => l.name === 'head');
-  const showHappy = happy && name === 'front';
+  const HAPPY_EYES = art.happyEyes;
+  const showHappy = happy && name === 'front' && !!HAPPY_EYES;
 
   const isEar = (l: Layer) => l.name === 'earL' || l.name === 'earR';
 
@@ -123,7 +126,7 @@ function PoseView({ name, k, values, happy, visible }: { name: PoseName; k: numb
         {children}
         {image(l.pivot)}
         {l.name === 'head' && pose.eyes && !showHappy && <Lids eyes={pose.eyes} k={k} origin={l.pivot} blink={values.blink} />}
-        {l.name === 'head' && showHappy && (
+        {l.name === 'head' && showHappy && HAPPY_EYES && (
           <Image
             source={HAPPY_EYES.src}
             fadeDuration={0}
@@ -159,16 +162,30 @@ function PoseView({ name, k, values, happy, visible }: { name: PoseName; k: numb
     >
       {rest.map((l) => renderLayer(l))}
       {head && renderLayer(head, [0, 0], ears.map((e) => renderLayer(e, head.pivot)))}
+      {pose.blink && (
+        <Animated.Image
+          source={pose.blink.src}
+          fadeDuration={0}
+          style={{
+            position: 'absolute',
+            left: pose.blink.at[0] * k,
+            top: pose.blink.at[1] * k,
+            width: pose.blink.size[0] * k,
+            height: pose.blink.size[1] * k,
+            opacity: values.blink.interpolate({ inputRange: [0, 0.5, 0.55, 1], outputRange: [0, 0, 1, 1] }),
+          }}
+        />
+      )}
     </View>
   );
 }
 
 /** The puppet is drawn with its feet at (0, 0) of the parent. */
-export const Puppet = memo(function Puppet({ pose, happy, k, values }: Props) {
+export const Puppet = memo(function Puppet({ pose, happy, k, values, art }: Props) {
   return (
     <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: 0, height: 0, transform: [{ translateY: Animated.multiply(values.oy, k) }] }}>
-      {(Object.keys(POSES) as PoseName[]).map((name) => (
-        <PoseView key={name} name={name} k={k} values={values} happy={happy} visible={name === pose} />
+      {(Object.keys(art.poses) as PoseName[]).map((name) => (
+        <PoseView key={name} name={name} k={k} values={values} happy={happy} visible={name === pose} art={art} />
       ))}
     </Animated.View>
   );

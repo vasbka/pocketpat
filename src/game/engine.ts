@@ -14,6 +14,7 @@ import type {
   GameEvent,
   GameState,
   Mood,
+  NewPetOptions,
   NeedKey,
   Needs,
   Pet,
@@ -63,7 +64,7 @@ export function makeTraits(picked: TraitKey[], rand: () => number = Math.random)
 }
 
 export function newGame(
-  opts: { name: string; species: Species; photoUri: string | null; traits: TraitKey[] },
+  opts: NewPetOptions,
   now: number,
 ): GameState {
   return {
@@ -72,6 +73,8 @@ export function newGame(
       name: opts.name.trim() || 'Buddy',
       species: opts.species,
       photoUri: opts.photoUri,
+      art: opts.art ?? null,
+      artId: opts.artId ?? null,
       traits: makeTraits(opts.traits),
       needs: { hunger: 70, energy: 80, fun: 60, hygiene: 90, affection: 60 },
       asleep: false,

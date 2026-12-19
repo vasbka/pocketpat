@@ -1,3 +1,5 @@
+import type { ServerArt } from '../pet/art';
+
 export type NeedKey = 'hunger' | 'energy' | 'fun' | 'hygiene' | 'affection';
 
 export type Needs = Record<NeedKey, number>;
@@ -42,6 +44,10 @@ export interface Pet {
   name: string;
   species: Species;
   photoUri: string | null;
+  /** This pet's own drawn art from the pet-art server; the Bichon stands in when missing. */
+  art?: ServerArt | null;
+  /** The server's id for this pet's drawing. */
+  artId?: string | null;
   traits: Traits;
   needs: Needs;
   asleep: boolean;
@@ -95,6 +101,15 @@ export interface GameEvent {
   choices: EventChoice[];
   /** Traits that make this event more likely. */
   weightTraits?: TraitKey[];
+}
+
+export interface NewPetOptions {
+  name: string;
+  species: Species;
+  photoUri: string | null;
+  traits: TraitKey[];
+  art?: ServerArt | null;
+  artId?: string | null;
 }
 
 export interface AwaySummary {

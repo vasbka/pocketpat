@@ -9,7 +9,8 @@ import { idleThought } from '../../game/engine';
 import type { Pet } from '../../game/types';
 import { PetBrain, depthScale, ROOM_H, ROOM_W, type Command, type Effect } from '../../pet/brain';
 import { makePuppetValues, Puppet } from '../../pet/Puppet';
-import { POSES, type PoseName } from '../../pet/rig';
+import { useArt } from '../../pet/art';
+import type { PoseName } from '../../pet/rig';
 import { FURNITURE_PARTS, furnitureById } from '../../game/furniture';
 import { RoomBackground, WALL_SLOPE } from './RoomArt';
 
@@ -109,6 +110,9 @@ export const LivingRoom = forwardRef<LivingRoomHandle, Props>(function LivingRoo
   const offX = (box.w - ROOM_W * u) / 2;
   const offY = box.h - ROOM_H * u;
   const k = u * PET_UNITS;
+  const art = useArt();
+  const artRef = useRef(art);
+  artRef.current = art;
 
   const brain = useMemo(() => new PetBrain(pet.traits, { asleep: pet.asleep }), []); // eslint-disable-line react-hooks/exhaustive-deps
   brain.traits = pet.traits;
@@ -181,7 +185,7 @@ export const LivingRoom = forwardRef<LivingRoomHandle, Props>(function LivingRoo
       values.legFN.setValue(f.legFN);
       values.legFF.setValue(f.legFF);
       values.blink.setValue(f.blink);
-      const p = POSES[f.pose];
+      const p = artRef.current.poses[f.pose];
       headY.setValue(-(p.ground - p.headTop) * L.k * d * f.sy + f.oy * L.k * d);
       if (f.effect === 'ball') ball.setValue({ x: L.offX + f.ball[0] * L.u, y: L.offY + f.ball[1] * L.u });
 
@@ -290,7 +294,7 @@ export const LivingRoom = forwardRef<LivingRoomHandle, Props>(function LivingRoo
         />
       </Animated.View>
       <Animated.View style={[styles.anchor, { transform: [{ scaleX }, { scaleY }] }]}>
-        {k > 0 && <Puppet pose={pose} happy={happy} k={k} values={values} />}
+        {k > 0 && <Puppet pose={pose} happy={happy} k={k} values={values} art={art} />}
       </Animated.View>
       {/* touch target for stroking */}
       <Animated.View style={[styles.anchor, { transform: [{ scaleX: depth }, { scaleY: depth }] }]}>
@@ -353,7 +357,7 @@ export const LivingRoom = forwardRef<LivingRoomHandle, Props>(function LivingRoo
             {pet.photoUri ? (
               <Image source={{ uri: pet.photoUri }} style={styles.frameImg} />
             ) : (
-              <Image source={POSES.front.layers[4].src} style={[styles.frameImg, { resizeMode: 'contain' }]} />
+              <Image source={art.avatar} style={[styles.frameImg, { resizeMode: 'contain' }]} />
             )}
           </View>
 

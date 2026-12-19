@@ -5,7 +5,7 @@ import { NEEDS } from '../game/data';
 import { eventById, eventText, MOOD_INFO, moodOf, stageFor, traitList, xpForLevel } from '../game/engine';
 import type { ActionKey } from '../game/types';
 import { SPEEDS, type Game } from '../game/useGame';
-import { HAPPY_HEAD } from '../pet/rig';
+import { useArt } from '../pet/art';
 import { LivingRoom, type LivingRoomHandle } from './room/LivingRoom';
 import { colors, nativeDriver, shadow } from './theme';
 
@@ -38,6 +38,7 @@ function NeedRing({ value, color, emoji, label }: { value: number; color: string
 
 export function Home({ game }: { game: Game }) {
   const state = game.state!;
+  const art = useArt();
   const pet = state.pet;
   const [menu, setMenu] = useState<Tab | null>(null);
   const [caption, setCaption] = useState<string | null>(null);
@@ -105,7 +106,7 @@ export function Home({ game }: { game: Game }) {
         <View style={styles.topRow} pointerEvents="box-none">
           <View style={styles.nameCard}>
             <View style={styles.avatar}>
-              <Image source={HAPPY_HEAD} style={{ width: 40, height: 46 }} resizeMode="contain" />
+              <Image source={art.avatar} style={{ width: 40, height: 46 }} resizeMode="contain" />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.name} numberOfLines={1}>
@@ -293,7 +294,7 @@ export function Home({ game }: { game: Game }) {
         <View style={styles.backdrop}>
           {game.away && (
             <View style={styles.modal}>
-              <Image source={HAPPY_HEAD} style={{ width: 90, height: 104, alignSelf: 'center' }} resizeMode="contain" />
+              <Image source={art.avatar} style={{ width: 90, height: 104, alignSelf: 'center' }} resizeMode="contain" />
               <Text style={styles.modalTitle}>{pet.name} missed you!</Text>
               <Text style={styles.note}>
                 You were away for {game.away.hours < 24 ? `${Math.round(game.away.hours)} hours` : `${Math.round(game.away.hours / 24)} days`}.

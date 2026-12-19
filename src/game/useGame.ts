@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { act, catchUp, HOUR, newGame, resolveEvent, tick } from './engine';
 import { clearGame, loadGame, saveGame } from './storage';
-import type { ActionKey, AwaySummary, EventOutcome, GameState, Reaction, Species, TraitKey } from './types';
+import type { ActionKey, AwaySummary, EventOutcome, GameState, NewPetOptions, Reaction } from './types';
 
 /** How many in-game ms pass per real ms. 1 = real time. */
 export const SPEEDS = [1, 60, 600] as const;
@@ -63,7 +63,7 @@ export function useGame() {
   }, [state === null, speed, update]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const start = useCallback(
-    (opts: { name: string; species: Species; photoUri: string | null; traits: TraitKey[] }) => {
+    (opts: NewPetOptions) => {
       update(newGame(opts, Date.now()));
     },
     [update],
