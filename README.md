@@ -14,6 +14,12 @@ The pet is a **2.5D character**: a white Bichon drawn in a soft, volumetric cart
 - **Pet**: tap "Pet" and the pet comes to the front of the room and sits facing you. Stroke it with your finger to see happy eyes, a fast tail wag and hearts.
 - The window shows day or night from your clock.
 
+## Your pet, drawn from a photo
+
+In onboarding the player picks a photo of their pet (with a tip to show the whole pet, from the side or at an angle). The app sends it to the **pet-art server** in `server/`, which paints the pet in six poses in the game's style (Nano Banana via Tripo, about $0.10 and 30 seconds), cuts them out and sends back the art. The app shows the drawn pet blinking; the player keeps it or uses **one free redraw** and picks the drawing they like best. That art then replaces the stand-in Bichon everywhere: the room, the HUD avatar and the dialogs.
+
+The Tripo key stays on the server. The app only needs the server's address in `EXPO_PUBLIC_PET_API_URL` (see `.env.example` and `server/README.md`). Without it, the app works as before with the Bichon.
+
 ## What else is in the prototype
 
 - **Onboarding**: photo of your pet (optional), species, name and up to 3 personality traits.
@@ -45,7 +51,10 @@ npm run typecheck
 - `src/pet/brain.ts` decides what the pet does from moment to moment and turns it into animation frames (pure TypeScript, tested).
 - `src/pet/rig.ts` and `src/pet/Puppet.tsx` hold the layered Bichon rig and draw it.
 - `src/ui/room/` has the room art (vector, `react-native-svg`) and the living room scene.
+- `src/pet/art.ts` turns either the Bichon or a pet's drawn art into the poses the puppet draws.
+- `src/net/petArt.ts` talks to the pet-art server; `src/ui/DrawPet.tsx` is the "drawing your pet" screen with the redraw.
 - `src/ui/` has the onboarding and home screens.
+- `server/` is the pet-art server (FastAPI + the photo-to-pet pipeline).
 - `tools/cut_pet_layers.py` cuts the generated pose images into the layers in `assets/pet/bichon/`.
 
 ## Screenshots

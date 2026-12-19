@@ -29,6 +29,8 @@ export interface Pose {
   eyes?: [number, number, number, number][];
   /** Where the head sits, for speech bubbles and hearts. */
   headTop: number;
+  /** A drawn eyes-closed patch shown during blinks, instead of painted lids. */
+  blink?: { src: ImageSourcePropType; at: [number, number]; size: [number, number] };
 }
 
 /* eslint-disable @typescript-eslint/no-require-imports */
