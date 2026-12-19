@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { act, catchUp, HOUR, newGame, resolveEvent, tick } from './engine';
 import type { ServerArt } from '../pet/art';
 import { clearGame, loadGame, saveGame } from './storage';
+import { buy, type BuyResult } from './home';
 import type { ActionKey, AwaySummary, EventOutcome, GameState, NewPetOptions, Reaction } from './types';
 
 /** How many in-game ms pass per real ms. 1 = real time. */
@@ -110,6 +111,29 @@ export function useGame() {
     [update],
   );
 
+  /** Applies a change to the game (room edits and the like); null means it wasn't allowed. */
+  const apply = useCallback(
+    (fn: (s: GameState) => GameState | null) => {
+      const cur = stateRef.current;
+      const next = cur && fn(cur);
+      if (!next) return false;
+      update(next);
+      return true;
+    },
+    [update],
+  );
+
+  const buyItem = useCallback(
+    (id: string): BuyResult => {
+      const cur = stateRef.current;
+      if (!cur) return { ok: false, reason: 'unknown' };
+      const res = buy(cur, id);
+      if (res.ok) update(res.state);
+      return res;
+    },
+    [update],
+  );
+
   /** Debug: force a random event on the next tick. */
   const triggerEvent = useCallback(() => {
     const cur = stateRef.current;
@@ -150,6 +174,8 @@ export function useGame() {
     choose,
     triggerEvent,
     setArt,
+    apply,
+    buyItem,
     skipTime,
     reset,
   };

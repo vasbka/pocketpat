@@ -2,39 +2,23 @@
  * The pet's little brain: decides what the pet is doing from moment to moment
  * (idle habits, walking around the room, reacting to the player) and turns that
  * into one animation frame for the puppet. Pure TypeScript, no React.
+ * Positions are metres on the room's floor plan (see src/room/space.ts).
  */
+import type { PetSpots } from '../game/home';
 import type { Traits } from '../game/types';
+import { clampToFloor, FloorNav, ROOM, screenDir, screenStep } from '../room/space';
 import type { PoseName } from './rig';
 
-/** Room coordinates: the room is 400 x 520 units, y grows towards the player. */
-export const ROOM_W = 400;
-export const ROOM_H = 520;
-export const FLOOR_BACK = 318;
-export const FLOOR_FRONT = 505;
-
-export const PLACES = {
-  rug: [200, 420],
-  bed: [96, 352],
-  bowl: [268, 468],
-  window: [112, 332],
-  toys: [300, 372],
-  plant: [52, 482],
-  front: [200, 498],
-} as const satisfies Record<string, readonly [number, number]>;
-export type Place = keyof typeof PLACES;
-
-/** How big the pet looks at a given depth: smaller at the back of the room. */
-export function depthScale(y: number): number {
-  const k = (y - FLOOR_BACK) / (FLOOR_FRONT - FLOOR_BACK);
-  return 0.62 + Math.max(0, Math.min(1, k)) * 0.38;
-}
+/** Walking speed, metres per second. */
+const SPEED = 0.85;
 
 export type Effect = 'zz' | 'hearts' | 'bubbles' | 'ball' | 'food' | 'sweat' | null;
 
 export interface Frame {
   pose: PoseName;
-  x: number;
-  y: number;
+  /** Floor position, metres. */
+  u: number;
+  v: number;
   facing: 1 | -1;
   /** Offsets and squash, in the pose's source pixels. */
   ox: number;
@@ -54,11 +38,11 @@ export interface Frame {
   blink: number;
   happy: boolean;
   effect: Effect;
-  /** Ball position in room units when the effect is 'ball'. */
+  /** Ball position on the floor when the effect is 'ball'. */
   ball: [number, number];
 }
 
-type Kind = 'stand' | 'walk' | 'sit' | 'yawn' | 'lookout' | 'eat' | 'sleep' | 'petted' | 'playbow' | 'leap' | 'bath' | 'shake' | 'refuse' | 'cower';
+type Kind = 'stand' | 'walk' | 'sit' | 'yawn' | 'lookout' | 'eat' | 'sleep' | 'petted' | 'playbow' | 'leap' | 'bath' | 'shake' | 'refuse' | 'cower' | 'potty';
 
 interface Activity {
   kind: Kind;
@@ -74,8 +58,8 @@ const S = Math.sin;
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 export class PetBrain {
-  x: number = PLACES.rug[0];
-  y: number = PLACES.rug[1];
+  u = ROOM.A * 0.55;
+  v = ROOM.B * 0.55;
   facing: 1 | -1 = 1;
   traits: Traits;
   energy = 100;
@@ -96,14 +80,43 @@ export class PetBrain {
   private rand: () => number;
   /** Something the pet wants to say; read and cleared by the view. */
   speech: string | null = null;
+  /** Where things are in the room, and how to walk around the furniture. */
+  spots: PetSpots = { window: [2, 0.55], hide: [0.45, 0.45] };
+  nav: FloorNav = new FloorNav([]);
+  /** A spot near the player: the front of what the camera shows. Set by the view. */
+  front: [number, number] = [ROOM.A * 0.7, ROOM.B * 0.7];
 
-  constructor(traits: Traits, opts: { asleep?: boolean; rand?: () => number } = {}) {
+  constructor(traits: Traits, opts: { asleep?: boolean; rand?: () => number; spots?: PetSpots; nav?: FloorNav } = {}) {
     this.traits = traits;
     this.rand = opts.rand ?? Math.random;
+    if (opts.spots) this.spots = opts.spots;
+    if (opts.nav) this.nav = opts.nav;
+    [this.u, this.v] = this.nav.nearestFree(this.u, this.v);
     if (opts.asleep) {
-      [this.x, this.y] = PLACES.bed;
+      [this.u, this.v] = this.bedSpot();
       this.act = { kind: 'sleep', dur: Infinity };
     }
+  }
+
+  /** The bed, or a quiet corner of the floor if there is no bed yet. */
+  private bedSpot(): [number, number] {
+    return this.spots.bed ?? this.nav.nearestFree(...this.spots.hide);
+  }
+
+  /** New furniture layout: re-route a walk in progress. */
+  setRoom(spots: PetSpots, nav: FloorNav) {
+    this.spots = spots;
+    this.nav = nav;
+    if (this.act.kind === 'walk') this.advanceToEnd();
+    else if (!this.nav.isFree(this.u, this.v) && this.act.kind !== 'sleep' && this.act.kind !== 'potty') {
+      [this.u, this.v] = this.nav.nearestFree(this.u, this.v);
+    }
+  }
+
+  /** Drops the rest of a walk and goes straight to what came after it. */
+  private advanceToEnd() {
+    const rest = this.queue.filter((a) => a.kind !== 'walk');
+    this.start(rest.length ? rest : [{ kind: 'stand', dur: 1.5 }]);
   }
 
   get activity(): Kind {
@@ -122,26 +135,28 @@ export class PetBrain {
     if (first.say) this.speech = first.say;
   }
 
-  private walkTo(place: Place | [number, number], then: Activity[]): Activity[] {
-    const to = typeof place === 'string' ? ([...PLACES[place]] as [number, number]) : place;
-    const d = Math.hypot(to[0] - this.x, to[1] - this.y);
-    return d < 6 ? then : [{ kind: 'walk', dur: Infinity, to }, ...then];
+  private walkTo(to: [number, number], then: Activity[]): Activity[] {
+    const d = Math.hypot(to[0] - this.u, to[1] - this.v);
+    if (d < 0.05) return then;
+    const legs: Activity[] = this.nav.path([this.u, this.v], to).map((p) => ({ kind: 'walk', dur: Infinity, to: p }));
+    return [...legs, ...then];
   }
 
   command(cmd: Command) {
     if (this.act.kind === 'sleep' && cmd !== 'wake' && cmd !== 'refuse') return;
     switch (cmd) {
       case 'feed':
-        this.start(this.walkTo('bowl', [{ kind: 'eat', dur: 4.5 }, { kind: 'stand', dur: 2, say: 'Yum!' }]));
+        if (this.spots.bowl) this.start(this.walkTo(this.spots.bowl, [{ kind: 'eat', dur: 4.5 }, { kind: 'stand', dur: 2, say: 'Yum!' }]));
+        else this.start([{ kind: 'refuse', dur: 1, say: 'Where is my bowl?' }, { kind: 'stand', dur: 2 }]);
         break;
       case 'sleep':
-        this.start(this.walkTo('bed', [{ kind: 'yawn', dur: 1.8 }, { kind: 'sleep', dur: Infinity }]));
+        this.start(this.walkTo(this.bedSpot(), [{ kind: 'yawn', dur: 1.8 }, { kind: 'sleep', dur: Infinity }]));
         break;
       case 'wake':
         this.start([{ kind: 'shake', dur: 0.7 }, { kind: 'stand', dur: 2.5 }]);
         break;
       case 'play':
-        this.ballFrom = [this.x + this.facing * 60, this.y];
+        this.ballFrom = this.ballSpot(this.facing, 0.5);
         this.start([{ kind: 'playbow', dur: 1.6 }, { kind: 'leap', dur: 0.9 }, { kind: 'playbow', dur: 1.1 }, { kind: 'leap', dur: 0.9 }, { kind: 'stand', dur: 2 }]);
         break;
       case 'bathe':
@@ -151,11 +166,11 @@ export class PetBrain {
         if (this.act.kind !== 'sleep') this.start([{ kind: 'refuse', dur: 1 }, { kind: 'stand', dur: 2 }]);
         break;
       case 'hide':
-        this.start(this.walkTo('plant', [{ kind: 'cower', dur: 5 }]));
+        this.start(this.walkTo(this.nav.nearestFree(...this.spots.hide), [{ kind: 'cower', dur: 5 }]));
         break;
       case 'pet':
       case 'approach':
-        this.start(this.walkTo('front', [{ kind: 'sit', dur: 6 }]));
+        this.start(this.walkTo(this.nav.nearestFree(...this.front), [{ kind: 'sit', dur: 6 }]));
         break;
     }
   }
@@ -178,12 +193,15 @@ export class PetBrain {
       [3, () => [{ kind: 'stand', dur: 3 + this.rand() * 4 }]],
       [1.5 + 2 * w(t.lazy) + 1.5 * w(t.affectionate), () => [{ kind: 'sit', dur: 4 + this.rand() * 5 }]],
       [0.6 + 2 * w(t.lazy) + (tired ? 3 : 0), () => [{ kind: 'yawn', dur: 2 }, { kind: 'stand', dur: 2 }]],
-      [1 + 2 * w(t.curious) + w(t.independent), () => this.walkTo('window', [{ kind: 'lookout', dur: 4 + this.rand() * 3 }])],
-      [1.5 + 2 * w(t.playful) + w(t.curious) - w(t.lazy), () => this.walkTo(this.randomFloor(), [{ kind: 'stand', dur: 2 + this.rand() * 2 }])],
+      [1 + 2 * w(t.curious) + w(t.independent), () => this.walkTo(this.nav.nearestFree(...this.spots.window), [{ kind: 'lookout', dur: 4 + this.rand() * 3 }])],
+      [2 + 2 * w(t.playful) + w(t.curious) - w(t.lazy), () => this.walkTo(this.nav.randomFree(this.rand), [{ kind: 'stand', dur: 2 + this.rand() * 2 }])],
       [0.3 + 2 * w(t.playful), () => [{ kind: 'playbow', dur: 1.4 }, { kind: 'stand', dur: 1.5 }]],
-      [0.4 + 2 * w(t.affectionate), () => this.walkTo('front', [{ kind: 'sit', dur: 5, say: 'Hi! 👋' }])],
-      [0.5 + w(t.playful), () => this.walkTo('toys', [{ kind: 'stand', dur: 2.5 }])],
+      [0.4 + 2 * w(t.affectionate), () => this.walkTo(this.nav.nearestFree(...this.front), [{ kind: 'sit', dur: 5, say: 'Hi! 👋' }])],
     ];
+    const toys = this.spots.toys;
+    if (toys) options.push([0.5 + w(t.playful), () => this.walkTo(this.nav.nearestFree(...toys), [{ kind: 'stand', dur: 2.5 }])]);
+    const toilet = this.spots.toilet;
+    if (toilet) options.push([0.5, () => this.walkTo(toilet, [{ kind: 'potty', dur: 3.2, say: '*sniff sniff*' }, { kind: 'stand', dur: 1.5, say: 'All done!' }])]);
     const total = options.reduce((a, [wt]) => a + Math.max(0, wt), 0);
     let r = this.rand() * total;
     for (const [wt, make] of options) {
@@ -193,10 +211,10 @@ export class PetBrain {
     return [{ kind: 'stand', dur: 3 }];
   }
 
-  private randomFloor(): [number, number] {
-    const y = FLOOR_BACK + 30 + this.rand() * (FLOOR_FRONT - FLOOR_BACK - 50);
-    const x = 110 + this.rand() * 200;
-    return [x, y];
+  /** A free spot for the ball, `m` metres to the screen-left or -right of the pet. */
+  private ballSpot(dir: number, m: number): [number, number] {
+    const st = screenStep(dir, m);
+    return this.nav.nearestFree(...clampToFloor(this.u + st.du, this.v + st.dv));
   }
 
   private life() {
@@ -235,8 +253,8 @@ export class PetBrain {
     const life = this.life();
     const f: Frame = {
       pose: 'q34',
-      x: this.x,
-      y: this.y,
+      u: this.u,
+      v: this.v,
       facing: this.facing,
       ox: 0,
       oy: 0,
@@ -261,24 +279,23 @@ export class PetBrain {
     switch (a.kind) {
       case 'walk': {
         const to = a.to!;
-        const dx = to[0] - this.x;
-        const dy = to[1] - this.y;
-        const dist = Math.hypot(dx, dy);
-        const speed = 75 * depthScale(this.y);
-        if (Math.abs(dx) > 3) this.facing = dx > 0 ? 1 : -1;
-        if (dist <= speed * dt) {
-          this.x = to[0];
-          this.y = to[1];
+        const du = to[0] - this.u;
+        const dv = to[1] - this.v;
+        const dist = Math.hypot(du, dv);
+        if (dist > 0.04) this.facing = screenDir(du, dv);
+        if (dist <= SPEED * dt) {
+          this.u = to[0];
+          this.v = to[1];
           this.advance();
         } else {
-          this.x += (dx / dist) * speed * dt;
-          this.y += (dy / dist) * speed * dt;
+          this.u += (du / dist) * SPEED * dt;
+          this.v += (dv / dist) * SPEED * dt;
         }
         const ph = c * 10;
         Object.assign(f, {
           pose: 'side',
-          x: this.x,
-          y: this.y,
+          u: this.u,
+          v: this.v,
           facing: this.facing,
           tail: S(ph * 2) * 0.15,
           legBN: S(ph) * 0.26,
@@ -325,7 +342,7 @@ export class PetBrain {
       }
       case 'sleep':
         f.pose = 'sleep';
-        f.oy = 80; // sink into the bed cushion
+        f.oy = this.spots.bedSoft && this.spots.bed && Math.hypot(this.u - this.spots.bed[0], this.v - this.spots.bed[1]) < 0.2 ? 80 : 0; // sink into the bed cushion
         f.sy = 1 + S(c * 1.4) * 0.025;
         f.sx = 1 - S(c * 1.4) * 0.01;
         f.effect = 'zz';
@@ -351,7 +368,7 @@ export class PetBrain {
         f.sy = 1 - w;
         f.oy = -Math.abs(S(t * 7)) * 6;
         f.effect = 'ball';
-        f.ball = [this.ballFrom[0] + S(t * 3) * 6, this.ballFrom[1] + 4];
+        f.ball = [this.ballFrom[0] + S(t * 3) * 0.03, this.ballFrom[1] + S(t * 3) * 0.03];
         break;
       }
       case 'leap': {
@@ -360,17 +377,22 @@ export class PetBrain {
         f.oy = -S(k * Math.PI) * 220;
         f.shadow = 1 - S(k * Math.PI) * 0.5;
         // Move towards the ball, staying on the floor.
-        const tx = Math.max(90, Math.min(330, this.ballFrom[0]));
-        this.x += (tx - this.x) * Math.min(1, dt * 3);
-        if (Math.abs(tx - this.x) > 3) this.facing = tx > this.x ? 1 : -1;
-        f.x = this.x;
+        const [bu, bv] = this.ballFrom;
+        const ku = Math.min(1, dt * 3);
+        if (Math.hypot(bu - this.u, bv - this.v) > 0.04) this.facing = screenDir(bu - this.u, bv - this.v);
+        this.u += (bu - this.u) * ku;
+        this.v += (bv - this.v) * ku;
+        f.u = this.u;
+        f.v = this.v;
         f.facing = this.facing;
         f.effect = 'ball';
         f.ball = this.ballFrom;
         if (t + dt >= a.dur) {
-          // Bat the ball away for the next round.
-          const dir = this.x > 220 ? -1 : this.x < 150 ? 1 : this.rand() < 0.5 ? -1 : 1;
-          this.ballFrom = [Math.max(90, Math.min(330, this.x + dir * (70 + this.rand() * 50))), this.y];
+          // Bat the ball away for the next round, towards open floor.
+          const l = this.ballSpot(-1, 0.6 + this.rand() * 0.4);
+          const r = this.ballSpot(1, 0.6 + this.rand() * 0.4);
+          const room = (p: [number, number]) => Math.hypot(p[0] - this.u, p[1] - this.v);
+          this.ballFrom = room(l) > room(r) + 0.2 ? l : room(r) > room(l) + 0.2 ? r : this.rand() < 0.5 ? l : r;
         }
         break;
       }
@@ -399,6 +421,13 @@ export class PetBrain {
         f.effect = 'sweat';
         break;
       }
+      case 'potty':
+        f.pose = 'front';
+        f.sy = 0.94;
+        f.oy = 6;
+        f.tail = S(c * 2) * 0.05;
+        f.head = S(c * 0.8) * 0.06;
+        break;
       case 'cower':
         f.sy = 0.92;
         f.head = 0.08;

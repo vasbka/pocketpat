@@ -25,6 +25,8 @@ import type {
   Traits,
 } from './types';
 
+import { STARTING_COINS } from '../room/catalog';
+
 export const HOUR = 60 * 60 * 1000;
 export const MAX_LEVEL = 100;
 /** Needs never drop below this while a caretaker is looking after the pet. */
@@ -83,7 +85,7 @@ export function newGame(
       spot: 'rug',
       bathRefusedAt: 0,
     },
-    coins: 50,
+    coins: STARTING_COINS,
     hearts: 0,
     createdAt: now,
     lastTick: now,
