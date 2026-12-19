@@ -10,6 +10,10 @@ import { canDrawPets, type Draft } from '../net/petArt';
 import { useArt } from '../pet/art';
 import { DrawPet } from './DrawPet';
 import { LivingRoom, type LivingRoomHandle } from './room/LivingRoom';
+import { essentialsDone, essentialsOwned, moveItem, moveWindow, placeStored, setupHome, storeItem } from '../game/home';
+import { DEFAULT_STYLE } from '../room/styles';
+import { RoomDesigner } from './RoomDesigner';
+import { buyError, Shop } from './Shop';
 import { colors, nativeDriver, shadow } from './theme';
 
 type Tab = 'diary' | 'personality' | 'debug';
@@ -41,9 +45,32 @@ function NeedRing({ value, color, emoji, label }: { value: number; color: string
 
 export function Home({ game }: { game: Game }) {
   const state = game.state!;
+  if (!state.home) {
+    return (
+      <RoomDesigner
+        first
+        petName={state.pet.name}
+        initial={DEFAULT_STYLE}
+        windowAt={2}
+        onDone={(style) => game.apply((s) => setupHome(s, style))}
+      />
+    );
+  }
+  return <HomeRoom game={game} />;
+}
+
+function HomeRoom({ game }: { game: Game }) {
+  const state = game.state!;
+  const home = state.home!;
   const art = useArt();
   const pet = state.pet;
   const [menu, setMenu] = useState<Tab | null>(null);
+  const [shop, setShop] = useState(false);
+  const [styling, setStyling] = useState(false);
+  const [arrange, setArrange] = useState(false);
+  const [roomMenu, setRoomMenu] = useState(false);
+  const owned = essentialsOwned(home);
+  const settled = essentialsDone(home);
   const [drawing, setDrawing] = useState<Draft | null>(null);
   const [whyNoArt, setWhyNoArt] = useState(false);
 
@@ -80,6 +107,11 @@ export function Home({ game }: { game: Game }) {
   };
 
   const doAction = (key: ActionKey) => {
+    if (key === 'feed' && !owned.has('bowl')) {
+      setCaption(`${pet.name} needs a food bowl first. Get one in the shop.`);
+      setShop(true);
+      return;
+    }
     const res = game.doAction(key);
     const room = roomRef.current;
     if (!res || !room) return;
@@ -118,7 +150,17 @@ export function Home({ game }: { game: Game }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#FBEBDD' }}>
-      <LivingRoom ref={roomRef} pet={pet} onPet={onPet} />
+      <LivingRoom
+        ref={roomRef}
+        pet={pet}
+        home={home}
+        arrange={arrange}
+        topInset={150}
+        onPet={onPet}
+        onMove={(uid, to) => game.apply((s) => moveItem(s, uid, to))}
+        onMoveWindow={(at) => game.apply((s) => moveWindow(s, at))}
+        onStore={(uid) => game.apply((s) => storeItem(s, uid))}
+      />
 
       {/* Top HUD over the room */}
       <View style={styles.hud} pointerEvents="box-none">
@@ -151,14 +193,55 @@ export function Home({ game }: { game: Game }) {
             <Text style={{ fontSize: 20 }}>☰</Text>
           </Pressable>
         </View>
-        <View style={styles.needs}>
-          {NEEDS.map((n) => (
-            <NeedRing key={n.key} value={pet.needs[n.key]} color={n.color} emoji={n.emoji} label={n.label} />
-          ))}
+        <View style={styles.needsRow} pointerEvents="box-none">
+          <View style={styles.needs}>
+            {NEEDS.map((n) => (
+              <NeedRing key={n.key} value={pet.needs[n.key]} color={n.color} emoji={n.emoji} label={n.label} />
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <Pressable onPress={() => setShop(true)} style={styles.menuBtn} accessibilityRole="button" accessibilityLabel="Shop">
+              <Text style={{ fontSize: 19 }}>🛍️</Text>
+            </Pressable>
+            <Pressable onPress={() => setRoomMenu((v) => !v)} style={styles.menuBtn} accessibilityRole="button" accessibilityLabel="Room">
+              <Text style={{ fontSize: 19 }}>🛋️</Text>
+            </Pressable>
+          </View>
         </View>
+        {roomMenu && (
+          <View style={styles.roomMenu}>
+            <Pressable
+              onPress={() => {
+                setRoomMenu(false);
+                setArrange(true);
+              }}
+              style={styles.roomMenuItem}
+            >
+              <Text style={styles.roomMenuText}>✋ Move furniture</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                setRoomMenu(false);
+                setStyling(true);
+              }}
+              style={styles.roomMenuItem}
+            >
+              <Text style={styles.roomMenuText}>🎨 Walls, floor and window</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                setRoomMenu(false);
+                setShop(true);
+              }}
+              style={styles.roomMenuItem}
+            >
+              <Text style={styles.roomMenuText}>🛍️ Shop</Text>
+            </Pressable>
+          </View>
+        )}
       </View>
 
-      {!pet.art && (
+      {!pet.art && !arrange && settled && !roomMenu && (
         <Pressable onPress={() => setWhyNoArt(true)} style={styles.standIn} accessibilityRole="button">
           <Text style={styles.standInText}>🖌️ This is a stand-in. Tap to draw {pet.name} from a photo</Text>
         </Pressable>
@@ -170,8 +253,56 @@ export function Home({ game }: { game: Game }) {
         </View>
       )}
 
+      {!settled && !arrange && (
+        <Pressable onPress={() => setShop(true)} style={styles.settle} accessibilityRole="button">
+          <Text style={styles.settleTitle}>🏠 Help {pet.name} settle in</Text>
+          <Text style={styles.settleText}>
+            {owned.has('bed') ? '✅' : '🛏️'} Bed {owned.has('bowl') ? '✅' : '🥣'} Bowl {owned.has('toilet') ? '✅' : '🚽'} Toilet
+          </Text>
+          <Text style={styles.settleCta}>Open the shop ›</Text>
+        </Pressable>
+      )}
+
+      {arrange && (
+        <View style={styles.arrangeBar}>
+          <Text style={styles.arrangeText}>Drag furniture to move it, or the window along its wall. Tap a piece to put it away. Swipe the floor to look around.</Text>
+          <Pressable onPress={() => setArrange(false)} style={styles.arrangeDone} accessibilityRole="button">
+            <Text style={styles.ctaText}>Done</Text>
+          </Pressable>
+        </View>
+      )}
+
+      <Shop
+        visible={shop}
+        state={state}
+        onClose={() => setShop(false)}
+        onBuy={(id) => {
+          const res = game.buyItem(id);
+          return res.ok ? null : buyError(res.reason, pet.name);
+        }}
+        onPlaceStored={(id) => game.apply((s) => placeStored(s, id))}
+      />
+
+      <Modal visible={styling} animationType="slide" onRequestClose={() => setStyling(false)}>
+        <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: 24 }}>
+          <RoomDesigner
+            first={false}
+            petName={pet.name}
+            initial={home.style}
+            windowAt={home.windowAt}
+            onCancel={() => setStyling(false)}
+            onDone={(style) => {
+              game.apply((s) => setupHome(s, style));
+              // A different window may need room on the wall: keep it where it fits.
+              game.apply((s) => moveWindow(s, s.home!.windowAt));
+              setStyling(false);
+            }}
+          />
+        </View>
+      </Modal>
+
       {/* Action dock */}
-      <View style={styles.dock}>
+      <View style={[styles.dock, arrange && { display: 'none' }]}>
         {dock.map((a) => (
           <Pressable
             key={a.key}
@@ -438,7 +569,18 @@ const styles = StyleSheet.create({
   pill: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, ...glass, ...shadow },
   pillText: { fontSize: 14, fontWeight: '800', color: colors.ink },
   menuBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', ...glass, ...shadow },
-  needs: { flexDirection: 'row', gap: 8, alignSelf: 'flex-start' },
+  needs: { flexDirection: 'row', gap: 6, alignSelf: 'flex-start' },
+  needsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  roomMenu: { alignSelf: 'flex-end', backgroundColor: 'white', borderRadius: 16, padding: 6, ...shadow },
+  roomMenuItem: { paddingHorizontal: 12, paddingVertical: 10 },
+  roomMenuText: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  settle: { position: 'absolute', left: 16, right: 16, bottom: 104, backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: 18, padding: 12, alignItems: 'center', gap: 2, ...shadow },
+  settleTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
+  settleText: { fontSize: 14, color: colors.ink },
+  settleCta: { fontSize: 14, fontWeight: '800', color: colors.accentDark },
+  arrangeBar: { position: 'absolute', left: 12, right: 12, bottom: 16, backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 18, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, ...shadow },
+  arrangeText: { flex: 1, fontSize: 13, color: colors.ink, fontWeight: '600' },
+  arrangeDone: { backgroundColor: colors.accent, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 10 },
   ring: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
   caption: { position: 'absolute', left: 20, right: 20, top: 136, alignItems: 'center' },
   captionText: {

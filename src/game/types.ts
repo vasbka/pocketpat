@@ -1,4 +1,6 @@
 import type { ServerArt } from '../pet/art';
+import type { RoomStyle } from '../room/styles';
+import type { Wall } from '../room/space';
 
 export type NeedKey = 'hunger' | 'energy' | 'fun' | 'hygiene' | 'affection';
 
@@ -70,6 +72,31 @@ export interface GameState {
   pendingEventId: string | null;
   log: LogEntry[];
   seenEvents: string[];
+  /** The pet's room: its look and the furniture in it. Missing until the player designs it. */
+  home?: HomeState;
+}
+
+/** One bought item standing in the room. */
+export interface PlacedItem {
+  uid: string;
+  id: string;
+  /** Floor position (floor and rug items), metres on the floor plan. */
+  u: number;
+  v: number;
+  /** Wall items: which wall, how far along it and how high (centre), metres. */
+  wall?: Wall;
+  s?: number;
+  h?: number;
+}
+
+export interface HomeState {
+  style: RoomStyle;
+  items: PlacedItem[];
+  /** Bought items that are not in the room right now. */
+  stored: string[];
+  /** Where the window's centre is along the left wall, metres. */
+  windowAt: number;
+  nextUid: number;
 }
 
 export interface Reaction {
