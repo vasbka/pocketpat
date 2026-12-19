@@ -1,6 +1,6 @@
-# Fly.io config for the pet-art server. Change `app` to a free name before `fly launch`.
-app = "pocketpaws-pet-art"
-primary_region = "fra"
+# Fly.io config for the pet-art server (live at https://pocketpat.fly.dev). Run fly commands from this folder.
+app = "pocketpat"
+primary_region = "lhr"
 
 [build]
   dockerfile = "Dockerfile"
