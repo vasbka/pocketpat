@@ -10,7 +10,7 @@ export const SPEEDS = [1, 60, 600] as const;
 export function useGame() {
   const [state, setState] = useState<GameState | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [speed, setSpeed] = useState<number>(60);
+  const [speed, setSpeed] = useState<number>(1);
   const [reaction, setReaction] = useState<Reaction | null>(null);
   const [away, setAway] = useState<AwaySummary | null>(null);
   const [outcome, setOutcome] = useState<EventOutcome | null>(null);
@@ -72,11 +72,17 @@ export function useGame() {
   const doAction = useCallback(
     (action: ActionKey) => {
       const cur = stateRef.current;
-      if (!cur) return;
+      if (!cur) return null;
       const res = act(cur, action, Date.now());
       setReaction({ ...res.reaction });
       if (res.leveledUp) setLevelUp((n) => n + 1);
       update(res.state);
+      return {
+        ...res,
+        coins: res.state.coins - cur.coins,
+        hearts: res.state.hearts - cur.hearts,
+        asleep: res.state.pet.asleep,
+      };
     },
     [update],
   );

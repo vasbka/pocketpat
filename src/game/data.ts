@@ -1,4 +1,4 @@
-import type { ActionKey, GameEvent, NeedKey, Species, Spot, TraitKey } from './types';
+import type { ActionKey, GameEvent, NeedKey, Species, TraitKey } from './types';
 
 export const NEEDS: { key: NeedKey; label: string; emoji: string; color: string }[] = [
   { key: 'hunger', label: 'Hunger', emoji: '🍗', color: '#F4A259' },
@@ -56,16 +56,6 @@ export const STAGES: { name: string; emoji: string; from: number }[] = [
   { name: 'Legendary', emoji: '👑', from: 76 },
 ];
 
-/** Where things sit in the room, as fractions of the room's width and height. */
-export const SPOTS: Record<Spot, { x: number; y: number; emoji: string; label: string }> = {
-  window: { x: 0.2, y: 0.18, emoji: '🪟', label: 'window' },
-  bed: { x: 0.18, y: 0.72, emoji: '🛏️', label: 'bed' },
-  sofa: { x: 0.78, y: 0.42, emoji: '🛋️', label: 'sofa' },
-  bowl: { x: 0.82, y: 0.8, emoji: '🥣', label: 'food bowl' },
-  toys: { x: 0.5, y: 0.82, emoji: '🧸', label: 'toy box' },
-  rug: { x: 0.5, y: 0.55, emoji: '🟫', label: 'rug' },
-};
-
 export const AWAY_HAPPENINGS: string[] = [
   '{name} napped in a sunbeam for three hours.',
   '{name} barked at a very suspicious leaf.',
@@ -74,7 +64,7 @@ export const AWAY_HAPPENINGS: string[] = [
   '{name} practiced looking cute in the mirror.',
   '{name} rearranged the toy box. It is now "organized".',
   '{name} chased their own tail and won.',
-  '{name} found a coin under the sofa!',
+  '{name} found a coin under the bed!',
   '{name} watched the rain and thought deep thoughts.',
   '{name} tried to open the fridge. Almost succeeded.',
 ];
@@ -139,7 +129,7 @@ export const EVENTS: GameEvent[] = [
         label: 'Gentle "no"',
         resolve: (p) =>
           p.traits.shy > 50
-            ? { text: `${p.name} hides behind the sofa, very sorry.`, needs: { affection: -5 }, xp: 10, traits: { mischievous: -2 } }
+            ? { text: `${p.name} hides behind the plant, very sorry.`, needs: { affection: -5 }, xp: 10, traits: { mischievous: -2 } }
             : { text: `${p.name} gives you the most innocent look in history.`, xp: 10, traits: { mischievous: -1 } },
       },
       {

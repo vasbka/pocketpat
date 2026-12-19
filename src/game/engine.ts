@@ -267,8 +267,8 @@ export function act(state: GameState, action: ActionKey, now: number, rand: () =
       const recentlyRefused = now - pet.bathRefusedAt < 2 * 60 * 1000;
       if (!recentlyRefused && rand() < hideChance) {
         return {
-          state: { ...state, pet: { ...pet, bathRefusedAt: now, spot: 'sofa' } },
-          reaction: { text: `${pet.name} heard the word "bath" and hid under the sofa! Try again.`, emoji: '🙈', ok: false },
+          state: { ...state, pet: { ...pet, bathRefusedAt: now, spot: 'rug' } },
+          reaction: { text: `${pet.name} heard the word "bath" and hid behind the plant! Try again.`, emoji: '🙈', ok: false },
           leveledUp: false,
         };
       }
@@ -305,9 +305,8 @@ export function act(state: GameState, action: ActionKey, now: number, rand: () =
       asleep = true;
       xp = 4;
       traitNudge = { lazy: 0.3 };
-      // Sometimes the pet ignores the bed you bought and takes the sofa.
-      spot = t.lazy > 50 && rand() < 0.5 ? 'sofa' : 'bed';
-      text = spot === 'sofa' ? `${pet.name} ignores the bed and falls asleep on the sofa.` : `${pet.name} curls up in bed.`;
+      spot = 'bed';
+      text = t.lazy > 50 && rand() < 0.5 ? `${pet.name} flops into bed before you even finish saying "bedtime".` : `${pet.name} curls up in bed.`;
       emoji = '😴';
       break;
     }
@@ -380,8 +379,7 @@ function autonomy(state: GameState, rand: () => number): GameState {
     return addLog({ ...state, pet: { ...pet, asleep: false, spot: 'rug' } }, `${pet.name} woke up fully rested.`);
   }
   if (!pet.asleep && pet.needs.energy < 12) {
-    const spot: Spot = pet.traits.lazy > 50 ? 'sofa' : 'bed';
-    return addLog({ ...state, pet: { ...pet, asleep: true, spot } }, `${pet.name} was so tired they fell asleep on the ${spot}.`);
+    return addLog({ ...state, pet: { ...pet, asleep: true, spot: 'bed' } }, `${pet.name} was so tired they crawled into bed for a nap.`);
   }
   if (!pet.asleep && rand() < 0.08) {
     const spots: Spot[] = ['window', 'sofa', 'rug', 'toys', 'bowl', 'bed'];

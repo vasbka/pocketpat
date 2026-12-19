@@ -1,151 +1,255 @@
-import { useEffect, useRef, useState } from 'react';
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ACTIONS, NEEDS } from '../game/data';
-import { eventById, eventText, stageFor, traitList, xpForLevel } from '../game/engine';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
+import { NEEDS } from '../game/data';
+import { eventById, eventText, MOOD_INFO, moodOf, stageFor, traitList, xpForLevel } from '../game/engine';
+import type { ActionKey } from '../game/types';
 import { SPEEDS, type Game } from '../game/useGame';
-import { Room } from './Room';
+import { HAPPY_HEAD } from '../pet/rig';
+import { LivingRoom, type LivingRoomHandle } from './room/LivingRoom';
 import { colors, nativeDriver, shadow } from './theme';
 
 type Tab = 'diary' | 'personality' | 'debug';
 
+function NeedRing({ value, color, emoji, label }: { value: number; color: string; emoji: string; label: string }) {
+  const r = 19;
+  const c = 2 * Math.PI * r;
+  const low = value < 30;
+  return (
+    <View style={styles.ring} accessibilityLabel={`${label} ${Math.round(value)} percent`}>
+      <Svg width={46} height={46} viewBox="0 0 46 46" style={StyleSheet.absoluteFill}>
+        <Circle cx={23} cy={23} r={r} stroke="rgba(143,114,98,0.18)" strokeWidth={5} fill="rgba(255,255,255,0.92)" />
+        <Circle
+          cx={23}
+          cy={23}
+          r={r}
+          stroke={low ? '#E86A5F' : color}
+          strokeWidth={5}
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={`${(c * Math.max(0.02, value / 100)).toFixed(1)} ${c.toFixed(1)}`}
+          transform="rotate(-90 23 23)"
+        />
+      </Svg>
+      <Text style={{ fontSize: 18 }}>{emoji}</Text>
+    </View>
+  );
+}
+
 export function Home({ game }: { game: Game }) {
   const state = game.state!;
   const pet = state.pet;
-  const [tab, setTab] = useState<Tab>('diary');
+  const [menu, setMenu] = useState<Tab | null>(null);
+  const [caption, setCaption] = useState<string | null>(null);
+  const roomRef = useRef<LivingRoomHandle>(null);
   const pending = eventById(state.pendingEventId);
   const stage = stageFor(pet.level);
   const need = xpForLevel(pet.level);
+  const mood = MOOD_INFO[moodOf(pet)];
+
+  useEffect(() => {
+    if (!game.reaction) return;
+    setCaption(game.reaction.text);
+    const id = setTimeout(() => setCaption(null), 3200);
+    return () => clearTimeout(id);
+  }, [game.reaction]);
+
+  const rewards = (r: { coins: number; hearts: number }) => {
+    if (r.hearts > 0) roomRef.current?.popup(`+${r.hearts} ❤️`);
+    if (r.coins > 0) setTimeout(() => roomRef.current?.popup(`+${r.coins} 🪙`), 250);
+  };
+
+  const doAction = (key: ActionKey) => {
+    const res = game.doAction(key);
+    const room = roomRef.current;
+    if (!res || !room) return;
+    if (!res.reaction.ok) {
+      room.command(res.reaction.emoji === '🙈' ? 'hide' : 'refuse');
+      return;
+    }
+    if (key === 'feed') room.command('feed');
+    if (key === 'play') room.command('play');
+    if (key === 'bathe') room.command('bathe');
+    if (key === 'sleep') room.command(res.asleep ? 'sleep' : 'wake');
+    rewards(res);
+  };
+
+  const onPet = useCallback(() => {
+    const res = game.doAction('cuddle');
+    if (res?.reaction.ok) rewards(res);
+  }, [game]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const callOver = () => {
+    if (pet.asleep) {
+      setCaption(`${pet.name} is asleep. Wake them up first.`);
+      return;
+    }
+    roomRef.current?.command('approach');
+    setCaption(`Stroke ${pet.name} with your finger to pet them.`);
+  };
+
+  const dock: { key: string; emoji: string; label: string; onPress: () => void }[] = [
+    { key: 'feed', emoji: '🍗', label: 'Feed', onPress: () => doAction('feed') },
+    { key: 'play', emoji: '🎾', label: 'Play', onPress: () => doAction('play') },
+    { key: 'pet', emoji: '🤗', label: 'Pet', onPress: callOver },
+    { key: 'bathe', emoji: '🛁', label: 'Bathe', onPress: () => doAction('bathe') },
+    { key: 'sleep', emoji: pet.asleep ? '☀️' : '🌙', label: pet.asleep ? 'Wake' : 'Sleep', onPress: () => doAction('sleep') },
+  ];
 
   return (
-    <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.wrap}>
-        <View style={styles.header}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.name}>{pet.name}</Text>
-            <Text style={styles.sub}>
-              Level {pet.level} · {stage.emoji} {stage.name}
-            </Text>
-            <View style={styles.xpTrack}>
-              <View style={[styles.xpFill, { width: `${Math.min(100, (pet.xp / need) * 100)}%` }]} />
+    <View style={{ flex: 1, backgroundColor: '#FBEBDD' }}>
+      <LivingRoom ref={roomRef} pet={pet} onPet={onPet} />
+
+      {/* Top HUD over the room */}
+      <View style={styles.hud} pointerEvents="box-none">
+        <View style={styles.topRow} pointerEvents="box-none">
+          <View style={styles.nameCard}>
+            <View style={styles.avatar}>
+              <Image source={HAPPY_HEAD} style={{ width: 40, height: 46 }} resizeMode="contain" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.name} numberOfLines={1}>
+                {pet.name} <Text style={styles.mood}>{mood.emoji}</Text>
+              </Text>
+              <Text style={styles.sub}>
+                Lv {pet.level} · {stage.emoji} {stage.name}
+              </Text>
+              <View style={styles.xpTrack}>
+                <View style={[styles.xpFill, { width: `${Math.min(100, (pet.xp / need) * 100)}%` }]} />
+              </View>
             </View>
           </View>
-          <View style={styles.wallet}>
-            <Text style={styles.money}>🪙 {state.coins}</Text>
-            <Text style={styles.money}>❤️ {state.hearts}</Text>
+          <View style={{ gap: 6, alignItems: 'flex-end' }}>
+            <View style={styles.pill}>
+              <Text style={styles.pillText}>🪙 {state.coins}</Text>
+            </View>
+            <View style={styles.pill}>
+              <Text style={styles.pillText}>❤️ {state.hearts}</Text>
+            </View>
           </View>
+          <Pressable onPress={() => setMenu('diary')} style={styles.menuBtn} accessibilityRole="button" accessibilityLabel="Menu">
+            <Text style={{ fontSize: 20 }}>☰</Text>
+          </Pressable>
         </View>
-
-        <Room pet={pet} reaction={game.reaction} onReactionShown={game.clearReaction} />
-
-        <View style={styles.card}>
+        <View style={styles.needs}>
           {NEEDS.map((n) => (
-            <View key={n.key} style={styles.needRow}>
-              <Text style={styles.needLabel}>
-                {n.emoji} {n.label}
-              </Text>
-              <View style={styles.needTrack}>
-                <View
-                  style={[
-                    styles.needFill,
-                    { width: `${pet.needs[n.key]}%`, backgroundColor: pet.needs[n.key] < 30 ? '#E57373' : n.color },
-                  ]}
-                />
-              </View>
-              <Text style={styles.needVal}>{Math.round(pet.needs[n.key])}</Text>
+            <NeedRing key={n.key} value={pet.needs[n.key]} color={n.color} emoji={n.emoji} label={n.label} />
+          ))}
+        </View>
+      </View>
+
+      {caption && (
+        <View style={styles.caption} pointerEvents="none">
+          <Text style={styles.captionText}>{caption}</Text>
+        </View>
+      )}
+
+      {/* Action dock */}
+      <View style={styles.dock}>
+        {dock.map((a) => (
+          <Pressable
+            key={a.key}
+            onPress={a.onPress}
+            style={({ pressed }) => [styles.dockBtn, pressed && { transform: [{ scale: 0.92 }] }]}
+            accessibilityRole="button"
+            accessibilityLabel={a.label}
+          >
+            <View style={styles.dockIcon}>
+              <Text style={{ fontSize: 26 }}>{a.emoji}</Text>
             </View>
-          ))}
-        </View>
+            <Text style={styles.dockLabel}>{a.label}</Text>
+          </Pressable>
+        ))}
+      </View>
 
-        <View style={styles.actions}>
-          {ACTIONS.map((a) => {
-            const label = a.key === 'sleep' && pet.asleep ? 'Wake' : a.label;
-            const emoji = a.key === 'sleep' && pet.asleep ? '☀️' : a.emoji;
-            return (
-              <Pressable
-                key={a.key}
-                onPress={() => game.doAction(a.key)}
-                style={({ pressed }) => [styles.action, pressed && { transform: [{ scale: 0.94 }] }]}
-                accessibilityRole="button"
-                accessibilityLabel={label}
-              >
-                <Text style={styles.actionEmoji}>{emoji}</Text>
-                <Text style={styles.actionLabel}>{label}</Text>
+      {/* Menu sheet: diary, personality, test tools */}
+      <Modal visible={menu !== null} transparent animationType="slide" onRequestClose={() => setMenu(null)}>
+        <Pressable style={styles.sheetBackdrop} onPress={() => setMenu(null)} />
+        <View style={styles.sheet}>
+          <View style={styles.tabs}>
+            {(['diary', 'personality', 'debug'] as Tab[]).map((t) => (
+              <Pressable key={t} onPress={() => setMenu(t)} style={[styles.tab, menu === t && styles.tabOn]}>
+                <Text style={[styles.tabText, menu === t && { color: 'white' }]}>
+                  {t === 'diary' ? '📖 Diary' : t === 'personality' ? '✨ Personality' : '🛠 Test tools'}
+                </Text>
               </Pressable>
-            );
-          })}
-        </View>
-
-        <View style={styles.tabs}>
-          {(['diary', 'personality', 'debug'] as Tab[]).map((t) => (
-            <Pressable key={t} onPress={() => setTab(t)} style={[styles.tab, tab === t && styles.tabOn]}>
-              <Text style={[styles.tabText, tab === t && { color: 'white' }]}>
-                {t === 'diary' ? '📖 Diary' : t === 'personality' ? '✨ Personality' : '🛠 Test tools'}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-
-        <View style={styles.card}>
-          {tab === 'diary' &&
-            state.log.slice(0, 15).map((l, i) => (
-              <Text key={`${l.at}-${i}`} style={styles.logLine}>
-                <Text style={styles.logTime}>{new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} </Text>
-                {l.text}
-              </Text>
             ))}
-
-          {tab === 'personality' && (
-            <>
-              <Text style={styles.note}>Personality shifts slowly with how you raise {pet.name}.</Text>
-              {traitList(pet.traits).map((t) => (
-                <View key={t.key} style={styles.needRow}>
-                  <Text style={[styles.needLabel, { width: 130 }]}>
-                    {t.emoji} {t.label}
-                  </Text>
-                  <View style={styles.needTrack}>
-                    <View style={[styles.needFill, { width: `${t.value}%`, backgroundColor: '#B39DDB' }]} />
-                  </View>
-                  <Text style={styles.needVal}>{t.value}%</Text>
-                </View>
+          </View>
+          <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 30 }}>
+            {menu === 'diary' &&
+              state.log.slice(0, 20).map((l, i) => (
+                <Text key={`${l.at}-${i}`} style={styles.logLine}>
+                  <Text style={styles.logTime}>{new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} </Text>
+                  {l.text}
+                </Text>
               ))}
-            </>
-          )}
 
-          {tab === 'debug' && (
-            <>
-              <Text style={styles.note}>Time speed (in-game time per real second):</Text>
-              <View style={styles.row}>
-                {SPEEDS.map((s) => (
-                  <Pressable key={s} onPress={() => game.setSpeed(s)} style={[styles.small, game.speed === s && styles.tabOn]}>
-                    <Text style={[styles.smallText, game.speed === s && { color: 'white' }]}>
-                      {s === 1 ? '1s (real)' : s === 60 ? '1 min' : '10 min'}
+            {menu === 'personality' && (
+              <>
+                <Text style={styles.note}>Personality shapes {pet.name}'s habits in the room and shifts slowly with how you raise them.</Text>
+                {traitList(pet.traits).map((t) => (
+                  <View key={t.key} style={styles.traitRow}>
+                    <Text style={styles.traitLabel}>
+                      {t.emoji} {t.label}
                     </Text>
-                  </Pressable>
+                    <View style={styles.traitTrack}>
+                      <View style={[styles.traitFill, { width: `${t.value}%` }]} />
+                    </View>
+                    <Text style={styles.traitVal}>{t.value}%</Text>
+                  </View>
                 ))}
-              </View>
-              <Text style={styles.note}>Pretend you closed the app for:</Text>
-              <View style={styles.row}>
-                {[1, 8, 72].map((h) => (
-                  <Pressable key={h} onPress={() => game.skipTime(h)} style={styles.small}>
-                    <Text style={styles.smallText}>{h < 24 ? `${h}h` : `${h / 24} days`}</Text>
+              </>
+            )}
+
+            {menu === 'debug' && (
+              <>
+                <Text style={styles.note}>Time speed (in-game time per real second):</Text>
+                <View style={styles.row}>
+                  {SPEEDS.map((s) => (
+                    <Pressable key={s} onPress={() => game.setSpeed(s)} style={[styles.small, game.speed === s && styles.tabOn]}>
+                      <Text style={[styles.smallText, game.speed === s && { color: 'white' }]}>
+                        {s === 1 ? '1s (real)' : s === 60 ? '1 min' : '10 min'}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Text style={styles.note}>Pretend you closed the app for:</Text>
+                <View style={styles.row}>
+                  {[1, 8, 72].map((h) => (
+                    <Pressable
+                      key={h}
+                      onPress={() => {
+                        setMenu(null);
+                        game.skipTime(h);
+                      }}
+                      style={styles.small}
+                    >
+                      <Text style={styles.smallText}>{h < 24 ? `${h}h` : `${h / 24} days`}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <View style={styles.row}>
+                  <Pressable
+                    onPress={() => {
+                      setMenu(null);
+                      game.triggerEvent();
+                    }}
+                    style={styles.small}
+                  >
+                    <Text style={styles.smallText}>🎲 Random event now</Text>
                   </Pressable>
-                ))}
-              </View>
-              <View style={styles.row}>
-                <Pressable onPress={game.triggerEvent} style={styles.small}>
-                  <Text style={styles.smallText}>🎲 Random event now</Text>
-                </Pressable>
-                <Pressable onPress={() => void game.reset()} style={[styles.small, { borderColor: '#E57373' }]}>
-                  <Text style={[styles.smallText, { color: '#C62828' }]}>Start over</Text>
-                </Pressable>
-              </View>
-            </>
-          )}
+                  <Pressable onPress={() => void game.reset()} style={[styles.small, { borderColor: '#E57373' }]}>
+                    <Text style={[styles.smallText, { color: '#C62828' }]}>Start over</Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
+          </ScrollView>
         </View>
-      </ScrollView>
+      </Modal>
 
       {/* Random funny event */}
-      <Modal visible={!!pending && !game.outcome && !game.away} transparent animationType="fade">
+      <Modal visible={!!pending && !game.outcome && !game.away && menu === null} transparent animationType="fade">
         <View style={styles.backdrop}>
           {pending && (
             <View style={styles.modal}>
@@ -189,7 +293,7 @@ export function Home({ game }: { game: Game }) {
         <View style={styles.backdrop}>
           {game.away && (
             <View style={styles.modal}>
-              <Text style={styles.modalEmoji}>🏡</Text>
+              <Image source={HAPPY_HEAD} style={{ width: 90, height: 104, alignSelf: 'center' }} resizeMode="contain" />
               <Text style={styles.modalTitle}>{pet.name} missed you!</Text>
               <Text style={styles.note}>
                 You were away for {game.away.hours < 24 ? `${Math.round(game.away.hours)} hours` : `${Math.round(game.away.hours / 24)} days`}.
@@ -201,7 +305,13 @@ export function Home({ game }: { game: Game }) {
                 </Text>
               ))}
               {game.away.coinsFound > 0 && <Text style={styles.rewards}>Found {game.away.coinsFound} 🪙 along the way</Text>}
-              <Pressable onPress={game.dismissAway} style={styles.cta}>
+              <Pressable
+                onPress={() => {
+                  game.dismissAway();
+                  if (!pet.asleep) roomRef.current?.command('approach');
+                }}
+                style={styles.cta}
+              >
                 <Text style={styles.ctaText}>Hug {pet.name}</Text>
               </Pressable>
             </View>
@@ -239,25 +349,61 @@ function LevelUpToast({ count, text }: { count: number; text: string }) {
   );
 }
 
+const glass = { backgroundColor: 'rgba(255,255,255,0.86)', borderWidth: 1, borderColor: 'rgba(143,114,98,0.15)' };
+
 const styles = StyleSheet.create({
-  wrap: { padding: 16, paddingBottom: 40, gap: 12, maxWidth: 560, width: '100%', alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  name: { fontSize: 28, fontWeight: '800', color: colors.ink },
-  sub: { fontSize: 14, color: colors.muted, marginBottom: 6 },
-  xpTrack: { height: 8, borderRadius: 4, backgroundColor: colors.border, overflow: 'hidden' },
-  xpFill: { height: '100%', backgroundColor: '#7E57C2' },
-  wallet: { alignItems: 'flex-end', gap: 2 },
-  money: { fontSize: 16, fontWeight: '700', color: colors.ink },
-  card: { backgroundColor: colors.card, borderRadius: 18, padding: 14, gap: 8, ...shadow },
-  needRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  needLabel: { width: 96, fontSize: 14, color: colors.ink, fontWeight: '600' },
-  needTrack: { flex: 1, height: 12, borderRadius: 6, backgroundColor: '#F3EAE2', overflow: 'hidden' },
-  needFill: { height: '100%', borderRadius: 6 },
-  needVal: { width: 40, textAlign: 'right', fontSize: 13, color: colors.muted },
-  actions: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  action: { flex: 1, backgroundColor: colors.card, borderRadius: 16, paddingVertical: 12, alignItems: 'center', ...shadow },
-  actionEmoji: { fontSize: 28 },
-  actionLabel: { fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 2 },
+  hud: { position: 'absolute', left: 0, right: 0, top: 0, padding: 12, gap: 10 },
+  topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  nameCard: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 20, padding: 8, paddingRight: 14, ...glass, ...shadow },
+  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#FFE9DC', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  name: { fontSize: 18, fontWeight: '800', color: colors.ink },
+  mood: { fontSize: 16 },
+  sub: { fontSize: 12, color: colors.muted, fontWeight: '600', marginBottom: 4 },
+  xpTrack: { height: 6, borderRadius: 3, backgroundColor: '#F0E2D6', overflow: 'hidden' },
+  xpFill: { height: '100%', backgroundColor: '#9B7BD8', borderRadius: 3 },
+  pill: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, ...glass, ...shadow },
+  pillText: { fontSize: 14, fontWeight: '800', color: colors.ink },
+  menuBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', ...glass, ...shadow },
+  needs: { flexDirection: 'row', gap: 8, alignSelf: 'flex-start' },
+  ring: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
+  caption: { position: 'absolute', left: 20, right: 20, top: 136, alignItems: 'center' },
+  captionText: {
+    backgroundColor: 'rgba(60,40,32,0.82)',
+    color: 'white',
+    fontSize: 14,
+    fontWeight: '600',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 14,
+    overflow: 'hidden',
+    textAlign: 'center',
+  },
+  dock: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingHorizontal: 8,
+    paddingTop: 10,
+    paddingBottom: 12,
+    backgroundColor: '#FFF8F1',
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    marginTop: -22,
+    ...shadow,
+  },
+  dockBtn: { alignItems: 'center', width: 64 },
+  dockIcon: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: '#FFE7D8',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#F7CDB5',
+  },
+  dockLabel: { fontSize: 12, fontWeight: '800', color: colors.ink, marginTop: 4 },
+  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(40,25,20,0.35)' },
+  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, maxHeight: '70%', gap: 12 },
   tabs: { flexDirection: 'row', gap: 8 },
   tab: { flex: 1, paddingVertical: 8, borderRadius: 999, backgroundColor: colors.card, alignItems: 'center', borderWidth: 2, borderColor: colors.border },
   tabOn: { backgroundColor: colors.accent, borderColor: colors.accent },
@@ -265,6 +411,11 @@ const styles = StyleSheet.create({
   logLine: { fontSize: 14, color: colors.ink, lineHeight: 20 },
   logTime: { color: colors.muted, fontSize: 12 },
   note: { fontSize: 13, color: colors.muted },
+  traitRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  traitLabel: { width: 130, fontSize: 14, color: colors.ink, fontWeight: '600' },
+  traitTrack: { flex: 1, height: 10, borderRadius: 5, backgroundColor: '#F3EAE2', overflow: 'hidden' },
+  traitFill: { height: '100%', borderRadius: 5, backgroundColor: '#B39DDB' },
+  traitVal: { width: 40, textAlign: 'right', fontSize: 13, color: colors.muted },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   small: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 2, borderColor: colors.border },
   smallText: { fontSize: 13, fontWeight: '700', color: colors.ink },
@@ -278,6 +429,6 @@ const styles = StyleSheet.create({
   choiceText: { fontSize: 16, fontWeight: '700', color: colors.accentDark },
   cta: { backgroundColor: colors.accent, borderRadius: 14, padding: 14, alignItems: 'center', marginTop: 4 },
   ctaText: { color: 'white', fontSize: 17, fontWeight: '800' },
-  toast: { position: 'absolute', top: 60, alignSelf: 'center', backgroundColor: '#7E57C2', borderRadius: 999, paddingHorizontal: 20, paddingVertical: 10, ...shadow },
+  toast: { position: 'absolute', top: 140, alignSelf: 'center', backgroundColor: '#7E57C2', borderRadius: 999, paddingHorizontal: 20, paddingVertical: 10, ...shadow },
   toastText: { color: 'white', fontWeight: '800', fontSize: 18 },
 });

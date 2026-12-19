@@ -4,7 +4,17 @@
 
 This is the first playable prototype, built with Expo (SDK 58) and React Native. It runs on iOS, Android and the web.
 
-## What's in the prototype
+## The living room
+
+The pet is a **2.5D character**: a white Bichon drawn in a soft, volumetric cartoon style (generated with Nano Banana), cut into layers (head, ears, tail, legs) and animated in code. It lives in an illustrated three-quarter "dollhouse" room.
+
+- **Idle life**: blinks, ear twitches, looking around, tail wags, yawns, sitting down, wandering, looking out of the window, walking up to say hi. Personality changes how often each habit happens.
+- **Depth**: the pet gets smaller towards the back of the room and walks behind or in front of the plant, bowl, basket and bed.
+- **Feed**: walks to the bowl and eats. **Play**: play bow, then leaps after a ball. **Bathe**: bubbles and a shake. **Sleep**: walks to bed, yawns, curls up; the lights dim.
+- **Pet**: tap "Pet" and the pet comes to the front of the room and sits facing you. Stroke it with your finger to see happy eyes, a fast tail wag and hearts.
+- The window shows day or night from your clock.
+
+## What else is in the prototype
 
 - **Onboarding**: photo of your pet (optional), species, name and up to 3 personality traits.
 - **Needs** that drop over time: hunger, energy, fun, hygiene and love.
@@ -12,7 +22,7 @@ This is the first playable prototype, built with Expo (SDK 58) and React Native.
 - **Moods** that follow the pet's lowest need, plus idle thoughts in a speech bubble.
 - **Personality** with 10 traits as percentages. Traits change how fast needs drop, how actions land, and which events happen, and they drift slowly with how you raise the pet.
 - **XP, levels and life stages** (Baby → Legendary) with coins and hearts.
-- **One room** where the pet wanders on its own, naps when tired (sometimes on the sofa instead of the bed) and wakes up when rested.
+- **The pet's own schedule**: it naps when tired and wakes up when rested.
 - **10 random funny events** with choices (sock thief, 50 pizzas, robot vacuum...). Outcomes depend on personality.
 - **Offline life**: when you come back, the pet tells you what it did. After 24 hours away a caretaker keeps it cozy. **The pet never dies.**
 - **Diary** of everything that happened, saved on the device.
@@ -32,8 +42,12 @@ npm run typecheck
 - `src/game/engine.ts` is the pure game logic (needs, actions, events, offline catch-up). No React in it, so it's easy to test and to move to a server later.
 - `src/game/data.ts` holds the content: needs, traits, stages, room spots and events.
 - `src/game/useGame.ts` is the React hook with the game loop and saving.
-- `src/ui/` has the screens: onboarding, home and the room.
+- `src/pet/brain.ts` decides what the pet does from moment to moment and turns it into animation frames (pure TypeScript, tested).
+- `src/pet/rig.ts` and `src/pet/Puppet.tsx` hold the layered Bichon rig and draw it.
+- `src/ui/room/` has the room art (vector, `react-native-svg`) and the living room scene.
+- `src/ui/` has the onboarding and home screens.
+- `tools/cut_pet_layers.py` cuts the generated pose images into the layers in `assets/pet/bichon/`.
 
 ## Screenshots
 
-<img src="docs/screenshots/2-home.png" width="260" /> <img src="docs/screenshots/4-event.png" width="260" /> <img src="docs/screenshots/6-away.png" width="260" />
+<img src="docs/screenshots/room.png" width="200" /> <img src="docs/screenshots/feed.png" width="200" /> <img src="docs/screenshots/pet.png" width="200" /> <img src="docs/screenshots/sleep.png" width="200" />

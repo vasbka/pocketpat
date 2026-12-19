@@ -2,6 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SPECIES, TRAITS } from '../game/data';
+import { HAPPY_HEAD } from '../pet/rig';
 import type { Species, TraitKey } from '../game/types';
 import { colors, shadow } from './theme';
 
@@ -31,7 +32,6 @@ export function Onboarding({ onDone }: Props) {
   };
 
   const ready = name.trim().length > 0 && traits.length > 0;
-  const speciesEmoji = SPECIES.find((s) => s.key === species)?.emoji;
 
   return (
     <ScrollView contentContainerStyle={styles.wrap}>
@@ -44,19 +44,19 @@ export function Onboarding({ onDone }: Props) {
           {photoUri ? (
             <Image source={{ uri: photoUri }} style={styles.photoImg} />
           ) : (
-            <Text style={styles.photoEmoji}>{speciesEmoji}</Text>
+            <Image source={HAPPY_HEAD} style={styles.photoPet} resizeMode="contain" />
           )}
           <Text style={styles.photoHint}>{photoUri ? 'Change photo' : 'Add a photo (optional)'}</Text>
         </Pressable>
         <Text style={styles.note}>
-          In the full game the photo becomes a personalized cartoon. In this prototype it hangs on the wall of the room.
+          In the full game your photo becomes your own cartoon pet. In this prototype every pet uses the Bichon art, and your photo hangs on the wall.
         </Text>
       </View>
 
       <View style={styles.card}>
         <Text style={styles.h}>2. What kind of pet?</Text>
         <View style={styles.row}>
-          {SPECIES.map((s) => (
+          {SPECIES.filter((s) => s.key === 'dog' || s.key === 'cat').map((s) => (
             <Pressable
               key={s.key}
               onPress={() => setSpecies(s.key)}
@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
   input: { borderWidth: 2, borderColor: colors.border, borderRadius: 12, padding: 12, fontSize: 18, color: colors.ink },
   photo: { alignItems: 'center', gap: 6 },
   photoImg: { width: 120, height: 120, borderRadius: 60 },
-  photoEmoji: { fontSize: 80 },
+  photoPet: { width: 110, height: 126 },
   photoHint: { color: colors.accentDark, fontWeight: '700' },
   cta: { backgroundColor: colors.accent, borderRadius: 18, padding: 18, alignItems: 'center', ...shadow },
   ctaText: { color: 'white', fontSize: 20, fontWeight: '800' },
