@@ -5,7 +5,10 @@ import { NEEDS } from '../game/data';
 import { eventById, eventText, MOOD_INFO, moodOf, stageFor, traitList, xpForLevel } from '../game/engine';
 import type { ActionKey } from '../game/types';
 import { SPEEDS, type Game } from '../game/useGame';
+import * as ImagePicker from 'expo-image-picker';
+import { canDrawPets, type Draft } from '../net/petArt';
 import { useArt } from '../pet/art';
+import { DrawPet } from './DrawPet';
 import { LivingRoom, type LivingRoomHandle } from './room/LivingRoom';
 import { colors, nativeDriver, shadow } from './theme';
 
@@ -41,6 +44,22 @@ export function Home({ game }: { game: Game }) {
   const art = useArt();
   const pet = state.pet;
   const [menu, setMenu] = useState<Tab | null>(null);
+  const [drawing, setDrawing] = useState<Draft | null>(null);
+  const [whyNoArt, setWhyNoArt] = useState(false);
+
+  /** Draw the pet you already have from a photo, keeping all its progress. */
+  const drawFromPhoto = async () => {
+    setMenu(null);
+    setWhyNoArt(false);
+    if (!canDrawPets) {
+      setWhyNoArt(true);
+      return;
+    }
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 0.7 });
+    const uri = res.canceled ? null : res.assets[0]?.uri;
+    if (!uri) return;
+    setDrawing({ name: pet.name, species: pet.species, photoUri: uri, traits: [], artId: null });
+  };
   const [caption, setCaption] = useState<string | null>(null);
   const roomRef = useRef<LivingRoomHandle>(null);
   const pending = eventById(state.pendingEventId);
@@ -139,6 +158,12 @@ export function Home({ game }: { game: Game }) {
         </View>
       </View>
 
+      {!pet.art && (
+        <Pressable onPress={() => setWhyNoArt(true)} style={styles.standIn} accessibilityRole="button">
+          <Text style={styles.standInText}>🖌️ This is a stand-in. Tap to draw {pet.name} from a photo</Text>
+        </Pressable>
+      )}
+
       {caption && (
         <View style={styles.caption} pointerEvents="none">
           <Text style={styles.captionText}>{caption}</Text>
@@ -162,6 +187,51 @@ export function Home({ game }: { game: Game }) {
           </Pressable>
         ))}
       </View>
+
+      {/* Why the pet still looks like the stand-in, and drawing it from a photo */}
+      <Modal visible={whyNoArt} transparent animationType="fade" onRequestClose={() => setWhyNoArt(false)}>
+        <View style={styles.backdrop}>
+          <View style={styles.modal}>
+            <Text style={styles.modalTitle}>{canDrawPets ? `Draw ${pet.name} from a photo` : 'Pet drawing is switched off'}</Text>
+            {canDrawPets ? (
+              <Text style={styles.note}>
+                Pick a photo that shows all of {pet.name}, from the side or at an angle, in good light. It takes about half a minute,
+                and you get one free redraw. {pet.name} keeps their level, coins and diary.
+              </Text>
+            ) : (
+              <Text style={styles.note}>
+                This build of the app doesn't know where the pet painter (the pet-art server) is, so every pet uses the stand-in
+                Bichon. To switch it on, put the server online and build the app with EXPO_PUBLIC_PET_API_URL set to its address
+                (see server/README.md). Then come back here and draw {pet.name}.
+              </Text>
+            )}
+            {canDrawPets && (
+              <Pressable onPress={() => void drawFromPhoto()} style={styles.drawBtn} accessibilityRole="button">
+                <Text style={styles.drawBtnText}>📸 Pick a photo</Text>
+              </Pressable>
+            )}
+            <Pressable onPress={() => setWhyNoArt(false)} style={{ padding: 10, alignItems: 'center' }} accessibilityRole="button">
+              <Text style={{ color: colors.accentDark, fontWeight: '700' }}>{canDrawPets ? 'Not now' : 'OK'}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={!!drawing} animationType="slide" onRequestClose={() => setDrawing(null)}>
+        <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: 24 }}>
+          {drawing && (
+            <DrawPet
+              draft={drawing}
+              persist={false}
+              onDone={(art, artId) => {
+                if (art) game.setArt(art, artId, drawing.photoUri);
+                setDrawing(null);
+              }}
+              onBack={() => setDrawing(null)}
+            />
+          )}
+        </View>
+      </Modal>
 
       {/* Menu sheet: diary, personality, test tools */}
       <Modal visible={menu !== null} transparent animationType="slide" onRequestClose={() => setMenu(null)}>
@@ -238,6 +308,9 @@ export function Home({ game }: { game: Game }) {
                     style={styles.small}
                   >
                     <Text style={styles.smallText}>🎲 Random event now</Text>
+                  </Pressable>
+                  <Pressable onPress={() => void drawFromPhoto()} style={styles.small}>
+                    <Text style={styles.smallText}>🖌️ {pet.art ? 'Redraw' : 'Draw'} {pet.name} from a photo</Text>
                   </Pressable>
                   <Pressable onPress={() => void game.reset()} style={[styles.small, { borderColor: '#E57373' }]}>
                     <Text style={[styles.smallText, { color: '#C62828' }]}>Start over</Text>
@@ -412,6 +485,10 @@ const styles = StyleSheet.create({
   logLine: { fontSize: 14, color: colors.ink, lineHeight: 20 },
   logTime: { color: colors.muted, fontSize: 12 },
   note: { fontSize: 13, color: colors.muted },
+  standIn: { position: 'absolute', alignSelf: 'center', top: 150, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, ...shadow },
+  standInText: { fontSize: 13, fontWeight: '700', color: colors.accentDark },
+  drawBtn: { backgroundColor: colors.accent, borderRadius: 16, padding: 14, alignItems: 'center', marginTop: 6 },
+  drawBtnText: { color: 'white', fontSize: 17, fontWeight: '800' },
   traitRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   traitLabel: { width: 130, fontSize: 14, color: colors.ink, fontWeight: '600' },
   traitTrack: { flex: 1, height: 10, borderRadius: 5, backgroundColor: '#F3EAE2', overflow: 'hidden' },
